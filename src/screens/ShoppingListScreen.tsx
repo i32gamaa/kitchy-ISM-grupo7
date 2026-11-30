@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   radarTitle: {
-    fontFamily: Typography.title,
+    fontFamily: Typography.headingSemiBold,
     fontSize: 14,
     fontWeight: '700',
     color: '#D1D5DB',

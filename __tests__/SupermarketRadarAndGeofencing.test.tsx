@@ -38,7 +38,7 @@ describe('âš¡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo âš
       const originalOS = Platform.OS;
       const originalVersion = Platform.Version;
       Platform.OS = 'android';
-      (Platform as any).Version = 33;
+      Object.defineProperty(Platform, 'Version', { value: 33, writable: true, configurable: true });
 
       (PermissionsAndroid as any).RESULTS = {
         GRANTED: 'granted',
@@ -71,7 +71,7 @@ describe('âš¡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo âš
       );
 
       Platform.OS = originalOS;
-      Platform.Version = originalVersion;
+      Object.defineProperty(Platform, 'Version', { value: originalVersion, writable: true, configurable: true });
     });
   });
 

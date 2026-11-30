@@ -66,9 +66,8 @@ export class SupermarketRadarService {
       );
 
       const foregroundGranted =
-        fineGranted === PermissionsAndroid.RESULTS?.GRANTED ||
-        fineGranted === 'granted' ||
-        fineGranted === true;
+        (fineGranted as string) === PermissionsAndroid.RESULTS?.GRANTED ||
+        (fineGranted as string) === 'granted';
       if (!foregroundGranted) {
         return { foregroundGranted: false, backgroundGranted: false };
       }
@@ -100,9 +99,8 @@ export class SupermarketRadarService {
           }
         );
         backgroundGranted =
-          bgResult === PermissionsAndroid.RESULTS?.GRANTED ||
-          bgResult === 'granted' ||
-          bgResult === true;
+          (bgResult as string) === PermissionsAndroid.RESULTS?.GRANTED ||
+          (bgResult as string) === 'granted';
       } else {
         backgroundGranted = true;
       }

@@ -13,7 +13,7 @@ import {
 import { KitchyAlert } from './kitchyAlert';
 import { setCurrentTab } from '../store/hardwareSlice';
 
-export { Coordinates, SupermarketPOI };
+export type { Coordinates, SupermarketPOI };
 export const CACHED_SUPERMARKETS = OFFLINE_SUPERMARKETS;
 export const STORAGE_LAST_ALERT_KEY = STORAGE_LAST_RADAR_ALERT_KEY;
 export const COOLDOWN_MS = RADAR_COOLDOWN_MS;

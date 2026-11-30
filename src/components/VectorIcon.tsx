@@ -48,7 +48,9 @@ interface VectorIconProps {
     | 'pencil'
     | 'share-social'
     | 'radar'
-    | 'logout';
+    | 'logout'
+    | 'format-list-numbered'
+    | 'volume-high';
   size?: number;
   color?: string;
   bgColor?: string;
@@ -1108,6 +1110,40 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
           {/* Conexiones */}
           <View style={{ position: 'absolute', top: size * 0.32, left: size * 0.25, width: size * 0.5, height: 1.6, backgroundColor: color, transform: [{ rotate: '-25deg' }] }} />
           <View style={{ position: 'absolute', bottom: size * 0.32, left: size * 0.25, width: size * 0.5, height: 1.6, backgroundColor: color, transform: [{ rotate: '25deg' }] }} />
+        </View>
+      );
+
+    case 'format-list-numbered':
+      // Icono de lista numerada: tres líneas horizontales con punto delante
+      return (
+        <View style={{ width: size, height: size, justifyContent: 'space-evenly', alignItems: 'flex-start', paddingHorizontal: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
+            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
+            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
+            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+          </View>
+        </View>
+      );
+
+    case 'volume-high':
+      // Icono de volumen: altavoz + ondas sonoras
+      return (
+        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+          {/* Cuerpo del altavoz */}
+          <View style={{ position: 'absolute', left: size * 0.05, width: size * 0.28, height: size * 0.42, backgroundColor: color, borderRadius: 2 }} />
+          {/* Membrana cónica */}
+          <View style={{ position: 'absolute', left: size * 0.15, width: 0, height: 0, borderTopWidth: size * 0.35, borderBottomWidth: size * 0.35, borderRightWidth: size * 0.22, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: color }} />
+          {/* Onda interior */}
+          <View style={{ position: 'absolute', right: size * 0.28, width: size * 0.18, height: size * 0.34, borderRightWidth: 1.6, borderColor: color, borderTopRightRadius: size * 0.18, borderBottomRightRadius: size * 0.18, borderLeftWidth: 0 }} />
+          {/* Onda exterior */}
+          <View style={{ position: 'absolute', right: size * 0.08, width: size * 0.26, height: size * 0.55, borderRightWidth: 1.6, borderColor: color, borderTopRightRadius: size * 0.26, borderBottomRightRadius: size * 0.26, borderLeftWidth: 0 }} />
         </View>
       );
 
