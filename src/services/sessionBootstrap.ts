@@ -1,6 +1,6 @@
 import { House } from '../types';
 import { ApiService } from './api';
-import { setHouses } from '../store/authSlice';
+import { setHouses, setActiveHouse } from '../store/authSlice';
 import { setInventory } from '../store/inventorySlice';
 import { ShoppingListSync } from './shoppingListSync';
 import { setShoppingList } from '../store/shoppingListSlice';
@@ -35,4 +35,18 @@ export async function bootstrapSessionData(
     dispatch(setCurrentTab('houses'));
   }
   return houses;
+}
+
+/**
+ * Cambia el hogar activo y recarga sus datos. Se vacían primero el inventario y la lista de la compra para que
+ * nunca se vea ni un instante la despensa del hogar anterior (aunque el nuevo esté vacío o no haya red).
+ */
+export async function switchActiveHouse(dispatch: (action: any) => any, houseId: string): Promise<void> {
+  dispatch(setActiveHouse(houseId));
+  dispatch(setInventory([]));
+  dispatch(setShoppingList([]));
+
+  const items = await ApiService.getInventory(houseId);
+  dispatch(setInventory(items));
+  await ShoppingListSync.load(dispatch, houseId);
 }

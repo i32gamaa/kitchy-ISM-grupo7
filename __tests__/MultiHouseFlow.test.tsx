@@ -39,6 +39,25 @@ describe('MultiHouse Flow & Data Isolation (Épico Multihogar)', () => {
     // Cambiar a Casa Moriles
     await ReactTestRenderer.act(async () => {
       store.dispatch(setActiveHouse('a0000000-0000-0000-0000-000000000002'));
+      // El inventario del hogar lo da el servidor (ya no hay inventario de demostración local)
+      (globalThis as any).fetch = jest.fn().mockResolvedValue(
+        okJson([
+          {
+            id: 'c0000000-0000-0000-0000-000000000011',
+            houseId: 'a0000000-0000-0000-0000-000000000002',
+            name: 'Aceite de oliva virgen extra',
+            quantity: 1,
+            unit: 'l',
+            expirationDate: new Date(Date.now() + 90 * 864e5).toISOString(),
+            location: 'Despensa',
+            price: 6,
+            purchaseDate: new Date().toISOString(),
+            addedByUserId: 'x',
+            urgencyLevel: 'Green',
+            remainingDays: 90,
+          },
+        ])
+      );
       const morilesItems = await ApiService.getInventory('a0000000-0000-0000-0000-000000000002');
       store.dispatch(setInventory(morilesItems));
     });

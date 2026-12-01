@@ -45,54 +45,6 @@ export interface AuthApiResponse {
   defaultHouseId?: string;
 }
 
-const HOUSE_MORILES_INVENTORY: InventoryItem[] = [
-  {
-    id: 'c0000000-0000-0000-0000-000000000011',
-    houseId: 'a0000000-0000-0000-0000-000000000002',
-    name: 'Aceite de oliva virgen extra',
-    quantity: 5,
-    unit: 'l',
-    expirationDate: new Date(Date.now() + 180 * 24 * 3600 * 1000).toISOString(),
-    location: 'Despensa',
-    price: 38.50,
-    purchaseDate: new Date().toISOString(),
-    addedByUserId: 'Pepe',
-    urgencyLevel: 'Green',
-    remainingDays: 180,
-    imageUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=200',
-  },
-  {
-    id: 'c0000000-0000-0000-0000-000000000012',
-    houseId: 'a0000000-0000-0000-0000-000000000002',
-    name: 'Jamón Ibérico de Bellota',
-    quantity: 250,
-    unit: 'g',
-    expirationDate: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
-    location: 'En la nevera',
-    price: 18.00,
-    purchaseDate: new Date().toISOString(),
-    addedByUserId: 'Pepe',
-    urgencyLevel: 'Amber',
-    remainingDays: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=200',
-  },
-  {
-    id: 'c0000000-0000-0000-0000-000000000013',
-    houseId: 'a0000000-0000-0000-0000-000000000002',
-    name: 'Queso curado de oveja',
-    quantity: 350,
-    unit: 'g',
-    expirationDate: new Date(Date.now() + 20 * 3600 * 1000).toISOString(),
-    location: 'En la nevera',
-    price: 6.50,
-    purchaseDate: new Date().toISOString(),
-    addedByUserId: 'Pepe',
-    urgencyLevel: 'Red',
-    remainingDays: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1452195100486-9cc805987862?w=200',
-  },
-];
-
 export class ApiService {
   static async getAuthHeader(): Promise<Record<string, string>> {
     const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
@@ -403,11 +355,6 @@ export class ApiService {
       }
     } catch {
       // Fallback offline
-    }
-
-    // Si es Casa Moriles, devolver su inventario específico (demostración de aislamiento)
-    if (houseId === 'a0000000-0000-0000-0000-000000000002') {
-      return HOUSE_MORILES_INVENTORY;
     }
 
     // Por defecto, inventario general o caché local
