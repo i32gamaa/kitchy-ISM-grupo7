@@ -59,6 +59,7 @@ export class SpeechSynthesisService {
   private static onDone: DoneCallback | null = null;
   private static fallbackTimer: any = null;
   private static enabled = true;
+  private static prefLoaded = false;
   private static listeners = new Set<(enabled: boolean) => void>();
   private static ready: Promise<void> | null = null;
   private static isReady = false;
@@ -149,6 +150,7 @@ export class SpeechSynthesisService {
   /** Activa o silencia al asistente y guarda la preferencia. Al silenciar corta la lectura en curso. */
   static async setEnabled(enabled: boolean): Promise<void> {
     this.enabled = enabled;
+    this.prefLoaded = true; // elección explícita: manda sobre lo guardado
     if (!enabled) this.stop();
     this.listeners.forEach(l => l(enabled));
     try {
@@ -171,6 +173,8 @@ export class SpeechSynthesisService {
       }
     } catch {
       // se mantiene el valor actual
+    } finally {
+      this.prefLoaded = true;
     }
     return this.enabled;
   }
@@ -195,6 +199,14 @@ export class SpeechSynthesisService {
   ) {
     this.init();
     if (!text || text.trim() === '') return;
+
+    // La preferencia guardada puede no haberse leído aún (la primera lectura ocurre al abrir la pantalla): se
+    // espera a conocerla en lugar de hablar con el valor por defecto y contradecir lo que el usuario eligió.
+    if (!this.prefLoaded) {
+      this.loadPreference().then(() => this.speak(text, onDone, options));
+      return;
+    }
+
     if (!this.enabled && !options.force) {
       if (onDone) onDone();
       return;

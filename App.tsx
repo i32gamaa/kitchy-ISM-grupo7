@@ -38,6 +38,9 @@ import { LoginScreen } from './src/screens/LoginScreen';
 import { RegisterScreen } from './src/screens/RegisterScreen';
 import { NfcGeofenceModal } from './src/components/NfcGeofenceModal';
 import { NfcService, parseNfcTag } from './src/services/nfcService';
+import { SpeechSynthesisService } from './src/services/speechSynthesisService';
+import { setHandsFreeActive } from './src/store/recipesSlice';
+import { resolveBackAction, mustCloseHandsFree, showBottomNavigation } from './src/utils/backNavigation';
 
 const MAIN_TABS: RootTab[] = ['home', 'list', 'cook', 'houses'];
 
@@ -217,40 +220,33 @@ const MainNavigator: React.FC = () => {
   // Intercepción del Botón 'Atrás' Físico / Gestos de Android (BackHandler)
   useEffect(() => {
     const onBackPress = () => {
-      if (!isAuthenticated) return false;
-
-      // 1. Si está en el chat social del hogar, volver a gestión multihogar (Hogares)
-      if (currentTab === 'social') {
-        dispatch(setCurrentTab('houses'));
-        return true;
+      const action = resolveBackAction({ isAuthenticated, currentTab, isHandsFreeActive });
+      switch (action.type) {
+        case 'ignore':
+          return false;
+        case 'goToTab':
+          dispatch(setCurrentTab(action.tab));
+          return true;
+        case 'closeHandsFree':
+          // 'atrás' cierra el modo cocina y vuelve a la lista de recetas (no a Inicio)
+          dispatch(setHandsFreeActive(false));
+          return true;
+        case 'confirmExit':
+          // Ya en la pantalla principal: confirmar salida con estética Kitchy
+          KitchyAlert.show(
+            '¿Salir de Kitchy?',
+            '¿Estás seguro de que quieres salir de la aplicación?',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Salir',
+                style: 'destructive',
+                onPress: () => BackHandler.exitApp(),
+              },
+            ]
+          );
+          return true;
       }
-
-      // 1b. Si está en otra subpantalla (Perfil, Despensa completa, Escáner), volver a Inicio
-      if (isSubScreen) {
-        dispatch(setCurrentTab('home'));
-        return true;
-      }
-
-      // 2. Si está en otra pestaña de la barra principal (Lista, Cocinar, Hogares), volver a Inicio
-      if (currentTab !== 'home') {
-        dispatch(setCurrentTab('home'));
-        return true;
-      }
-
-      // 3. Si ya está en la pantalla principal (Dashboard / Inicio), confirmar salida con estética Kitchy
-      KitchyAlert.show(
-        '¿Salir de Kitchy?',
-        '¿Estás seguro de que quieres salir de la aplicación?',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Salir',
-            style: 'destructive',
-            onPress: () => BackHandler.exitApp(),
-          },
-        ]
-      );
-      return true;
     };
 
     const backSubscription = BackHandler.addEventListener(
@@ -258,7 +254,20 @@ const MainNavigator: React.FC = () => {
       onBackPress
     );
     return () => backSubscription.remove();
-  }, [isAuthenticated, isSubScreen, currentTab, dispatch]);
+  }, [isAuthenticated, isHandsFreeActive, currentTab, dispatch]);
+
+  // Si se sale de la pestaña Cocinar (p. ej. por un gesto del sistema) el modo cocina no puede quedar activo:
+  // dejaría oculta la barra de navegación
+  useEffect(() => {
+    if (mustCloseHandsFree(isHandsFreeActive, currentTab)) {
+      dispatch(setHandsFreeActive(false));
+    }
+  }, [isHandsFreeActive, currentTab, dispatch]);
+
+  // Preferencia del asistente (voz) cargada al abrir la app, antes de que ninguna pantalla hable
+  useEffect(() => {
+    SpeechSynthesisService.loadPreference();
+  }, []);
 
   const renderSubScreen = () => {
     switch (currentTab) {
@@ -327,7 +336,7 @@ const MainNavigator: React.FC = () => {
 
             {/* Barra de Navegación Inferior (Isla Flotante con Dynamic Island Bubble) - Solo en pestañas principales */}
             {/* En manos libres la barra tapaba los comandos de voz; esa pantalla tiene su propio botón de volver */}
-            {!isSubScreen && !isHandsFreeActive && <BottomNavigation />}
+            {showBottomNavigation(currentTab, isHandsFreeActive) && <BottomNavigation />}
 
             {/* Modal de Simulación de Sensores NFC y Geovalla de Supermercado (100m) */}
             <NfcGeofenceModal />

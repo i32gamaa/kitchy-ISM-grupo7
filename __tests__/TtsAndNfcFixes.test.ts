@@ -130,6 +130,30 @@ describe('Asistente silenciado: el usuario decide si Kitchy habla', () => {
   });
 });
 
+describe('Asistente silenciado y app reiniciada: no debe hablar', () => {
+  test('con la preferencia guardada en "silenciado", la primera lectura tras abrir NO habla', async () => {
+    const flushAll = async () => {
+      await new Promise<void>(r => setTimeout(() => r(), 0));
+      await new Promise<void>(r => setTimeout(() => r(), 0));
+    };
+    await AsyncStorage.setItem(ASSISTANT_VOICE_KEY, 'false');
+    // Arranque en frío simulado: en memoria vuelve el valor por defecto (hablar) y aún no se ha leído lo guardado
+    (SpeechSynthesisService as any).enabled = true;
+    (SpeechSynthesisService as any).prefLoaded = false;
+    (Tts.speak as jest.Mock).mockClear();
+    const done = jest.fn();
+
+    SpeechSynthesisService.speak('Corta el pollo', done);
+    await flushAll();
+
+    expect(Tts.speak).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalled();
+    expect(SpeechSynthesisService.isEnabled()).toBe(false);
+
+    await SpeechSynthesisService.setEnabled(true);
+  });
+});
+
 describe('pickBestSpanishVoice: voz más natural', () => {
   const v = (
     id: string,
