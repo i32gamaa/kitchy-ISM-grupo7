@@ -46,6 +46,7 @@ namespace Kitchy.Services.Interfaces
         Task<RecipeDto?> UpdateRecipeAsync(Guid recipeId, Guid houseId, string userId, UpdateRecipeDto dto);
         Task<bool> ToggleFavoriteAsync(Guid recipeId, Guid houseId, string userId);
         Task<CompleteCookingResultDto> CompleteCookingAsync(Guid recipeId, Guid houseId, string userId, CompleteCookingRequestDto dto);
+        Task<CompleteCookingResultDto> CookRecipeAsync(Guid houseId, string userId, CookRecipeRequestDto dto);
     }
 
     public interface IOcrService

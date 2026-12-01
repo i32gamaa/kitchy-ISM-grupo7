@@ -116,5 +116,42 @@ namespace Kitchy.Tests
 
             Assert.Equal(100000 - 100 * 50, arroz.Quantity);
         }
+
+        [Fact]
+        public async Task CookRecipe_WithClientIngredients_DeductsWithoutServerRecipe()
+        {
+            // Receta creada en el móvil (id local): el servidor no la tiene, solo recibe sus ingredientes
+            var huevos = Item("Huevos", 6, "ud");
+            var pollo = Item("Pechuga de pollo", 1, "kg");
+            var inv = new Mock<IInventoryRepository>();
+            inv.Setup(i => i.GetByHouseAsync(House)).ReturnsAsync(new List<InventoryItem> { huevos, pollo });
+            var service = new RecipeService(new Mock<IRecipeRepository>().Object, inv.Object, null!, null!);
+
+            var result = await service.CookRecipeAsync(House, "u1", new CookRecipeRequestDto(
+                "Tortilla Prueba1", 0.5m,
+                new List<CookIngredientDto> { new("Huevos", 2, "ud"), new("Pechuga de pollo", 300, "g") }));
+
+            Assert.Equal("Tortilla Prueba1", result.RecipeTitle);
+            Assert.Equal(2, result.ItemsDeductedCount);
+            Assert.Equal(5, huevos.Quantity);          // 6 - 2 * 0,5
+            Assert.Equal(0.85m, pollo.Quantity);       // 1 kg - 300 g * 0,5
+        }
+
+        [Fact]
+        public async Task CookRecipe_IgnoresInvalidIngredients()
+        {
+            var huevos = Item("Huevos", 6, "ud");
+            var inv = new Mock<IInventoryRepository>();
+            inv.Setup(i => i.GetByHouseAsync(House)).ReturnsAsync(new List<InventoryItem> { huevos });
+            var service = new RecipeService(new Mock<IRecipeRepository>().Object, inv.Object, null!, null!);
+
+            var result = await service.CookRecipeAsync(House, "u1", new CookRecipeRequestDto(
+                "  ", 1m,
+                new List<CookIngredientDto> { new("", 5, "ud"), new("Huevos", -3, "ud"), new("Huevos", 1, "ud") }));
+
+            Assert.Equal("Receta", result.RecipeTitle);
+            Assert.Equal(1, result.ItemsDeductedCount);
+            Assert.Equal(5, huevos.Quantity);
+        }
     }
 }

@@ -248,12 +248,43 @@ namespace Kitchy.Services.Implementations
                 throw new KeyNotFoundException($"Receta con ID {recipeId} no encontrada.");
             }
 
+            var ingredients = recipe.Ingredients.Select(i => (i.Name, i.Quantity, i.Unit)).ToList();
+            return await CookCoreAsync(recipe.Id, recipe.Title, houseId, userId, ingredients, dto.ServingsMultiplier);
+        }
+
+        /// <summary>
+        /// Cocina una receta que puede no existir en el servidor: se descuenta lo que indica el cliente. Solo afecta al
+        /// inventario del hogar del que el usuario es miembro (ya validado en el controlador).
+        /// </summary>
+        public async Task<CompleteCookingResultDto> CookRecipeAsync(Guid houseId, string userId, CookRecipeRequestDto dto)
+        {
+            var title = Kitchy.Core.Security.InputSanitizer.Sanitize(dto.Title);
+            if (string.IsNullOrWhiteSpace(title)) title = "Receta";
+            if (title.Length > 120) title = title.Substring(0, 120);
+
+            var ingredients = (dto.Ingredients ?? new List<CookIngredientDto>())
+                .Where(i => !string.IsNullOrWhiteSpace(i.Name) && i.Quantity > 0 && i.Quantity <= 100000m)
+                .Take(60)
+                .Select(i => (Name: Kitchy.Core.Security.InputSanitizer.Sanitize(i.Name), Quantity: i.Quantity, Unit: i.Unit ?? string.Empty))
+                .ToList();
+
+            return await CookCoreAsync(Guid.NewGuid(), title, houseId, userId, ingredients, dto.ServingsMultiplier);
+        }
+
+        private async Task<CompleteCookingResultDto> CookCoreAsync(
+            Guid recipeId,
+            string recipeTitle,
+            Guid houseId,
+            string userId,
+            List<(string Name, decimal Quantity, string Unit)> ingredients,
+            decimal servingsMultiplier)
+        {
             var inventoryItems = await _inventoryRepo.GetByHouseAsync(houseId);
             var deductedSummary = new List<string>();
             // Factor sobre las cantidades de la receta (personas que comen / raciones base). Acotado para evitar valores absurdos.
-            decimal multiplier = Math.Clamp(dto.ServingsMultiplier, 0.1m, 50m);
+            decimal multiplier = Math.Clamp(servingsMultiplier, 0.1m, 50m);
 
-            foreach (var req in recipe.Ingredients)
+            foreach (var req in ingredients)
             {
                 var match = FindInventoryMatch(inventoryItems, req.Name);
                 if (match == null) continue;
@@ -291,14 +322,14 @@ namespace Kitchy.Services.Implementations
                 }
             }
 
-            var notificationMsg = $"{userName} ha cocinado '{recipe.Title}' en Modo Cocina Manos Libres. ¡Buen provecho!";
+            var notificationMsg = $"{userName} ha cocinado '{recipeTitle}' en Modo Cocina Manos Libres. ¡Buen provecho!";
 
             // Notificar al chat del hogar
             if (_socialService != null)
             {
                 try
                 {
-                    var affectedProducts = recipe.Ingredients.Select(req => new ActionProductItemDto(
+                    var affectedProducts = ingredients.Select(req => new ActionProductItemDto(
                         ProductName: req.Name,
                         Quantity: req.Quantity * multiplier,
                         Unit: req.Unit,
@@ -328,8 +359,8 @@ namespace Kitchy.Services.Implementations
             }
 
             return new CompleteCookingResultDto(
-                RecipeId: recipe.Id,
-                RecipeTitle: recipe.Title,
+                RecipeId: recipeId,
+                RecipeTitle: recipeTitle,
                 ItemsDeductedCount: deductedSummary.Count(d => d.StartsWith("-")),
                 DeductedItemsSummary: deductedSummary,
                 ChatNotificationMessage: notificationMsg

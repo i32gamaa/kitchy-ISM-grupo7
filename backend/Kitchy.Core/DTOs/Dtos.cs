@@ -237,6 +237,19 @@ namespace Kitchy.Core.DTOs
         decimal ServingsMultiplier = 1
     );
 
+    /// <summary>Ingrediente de una receta que se acaba de cocinar (nombre, cantidad ya escalada por el cliente NO: se aplica el factor).</summary>
+    public record CookIngredientDto(string Name, decimal Quantity, string? Unit);
+
+    /// <summary>
+    /// Cocinado de una receta que el servidor puede no tener (creada en el móvil con un id local, generada por IA y aún
+    /// sin guardar...). El cliente envía los ingredientes de la receta y el factor sobre sus raciones.
+    /// </summary>
+    public record CookRecipeRequestDto(
+        string Title,
+        decimal ServingsMultiplier,
+        List<CookIngredientDto> Ingredients
+    );
+
     public record CompleteCookingResultDto(
         Guid RecipeId,
         string RecipeTitle,

@@ -22,12 +22,12 @@ namespace Kitchy.Core.Security
             // 1. Remove dangerous markup, script blocks and event handlers
             var cleaned = XssPattern.Replace(input, string.Empty);
 
-            // 2. Escape only dangerous HTML delimiters while preserving unicode (accents, ñ)
+            // 2. Escape only the HTML angle brackets, preserving unicode (accents, ñ) and quotes.
+            //    Las comillas NO se codifican: el cliente es nativo (no interpreta HTML) y "&#x27;" se veía literal
+            //    en nombres como "d'Or" o en los mensajes del chat.
             cleaned = cleaned.Trim()
                 .Replace("<", "&lt;")
-                .Replace(">", "&gt;")
-                .Replace("\"", "&quot;")
-                .Replace("'", "&#x27;");
+                .Replace(">", "&gt;");
 
             return cleaned;
         }

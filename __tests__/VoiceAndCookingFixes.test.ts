@@ -62,22 +62,61 @@ describe('VoiceRecognitionService: un comando por frase', () => {
 });
 
 describe('RecipeService.completeCooking: nunca inventa un resultado', () => {
-  afterEach(() => jest.restoreAllMocks());
-
-  test('sin servidor devuelve null (la pantalla avisa y no descuenta nada)', async () => {
-    jest.spyOn(ApiService, 'post').mockRejectedValue(new Error('Network request failed'));
-    expect(await RecipeService.completeCooking('r1', 'h1', 1)).toBeNull();
+  const originalFetch = (globalThis as any).fetch;
+  afterEach(() => {
+    (globalThis as any).fetch = originalFetch;
+    jest.restoreAllMocks();
   });
 
-  test('con servidor devuelve el resultado real', async () => {
+  // Receta creada en el móvil: su id local NO es un GUID, así que se envían sus ingredientes
+  const localRecipe = {
+    id: 'recipe-custom-1733000000000',
+    title: 'Tortilla Prueba1',
+    ingredients: [
+      { name: 'Huevos', quantity: 2, unit: 'ud' },
+      { name: 'Pechuga de pollo', quantity: 300, unit: 'g' },
+    ],
+  } as any;
+
+  beforeEach(() => {
+    jest.spyOn(ApiService, 'getAuthHeader').mockResolvedValue({ 'Content-Type': 'application/json' } as any);
+  });
+
+  test('sin servidor lanza CookingError de red (no inventa nada)', async () => {
+    (globalThis as any).fetch = jest.fn().mockRejectedValue(new Error('Network request failed'));
+    await expect(RecipeService.completeCooking(localRecipe, 'h1', 1)).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  test('si el servidor rechaza la receta se distingue de la falta de conexión', async () => {
+    (globalThis as any).fetch = jest.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({}) });
+    await expect(RecipeService.completeCooking(localRecipe, 'h1', 1)).rejects.toMatchObject({ kind: 'server', status: 400 });
+  });
+
+  test('sesión sin acceso al hogar -> forbidden', async () => {
+    (globalThis as any).fetch = jest.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) });
+    await expect(RecipeService.completeCooking(localRecipe, 'h1', 1)).rejects.toMatchObject({ kind: 'forbidden' });
+  });
+
+  test('envía los ingredientes de la receta (el servidor puede no tenerla) y devuelve el resultado real', async () => {
     const real = {
-      recipeId: 'r1',
-      recipeTitle: 'Tortilla',
+      recipeId: 'x',
+      recipeTitle: 'Tortilla Prueba1',
       itemsDeductedCount: 1,
-      deductedItemsSummary: ['-2 ud de Huevos'],
+      deductedItemsSummary: ['-1 ud de Huevos'],
       chatNotificationMessage: 'x',
     };
-    jest.spyOn(ApiService, 'post').mockResolvedValue(real as any);
-    expect(await RecipeService.completeCooking('r1', 'h1', 1)).toEqual(real);
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => real });
+    (globalThis as any).fetch = fetchMock;
+
+    expect(await RecipeService.completeCooking(localRecipe, 'h1', 0.5)).toEqual(real);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/api/recipes/cook?houseId=h1');
+    const body = JSON.parse(init.body);
+    expect(body.servingsMultiplier).toBe(0.5);
+    expect(body.ingredients).toEqual([
+      { name: 'Huevos', quantity: 2, unit: 'ud' },
+      { name: 'Pechuga de pollo', quantity: 300, unit: 'g' },
+    ]);
   });
 });

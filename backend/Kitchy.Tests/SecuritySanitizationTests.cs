@@ -21,6 +21,14 @@ namespace Kitchy.Tests
         }
 
         [Fact]
+        public void Sanitize_KeepsQuotesReadable()
+        {
+            var sanitized = InputSanitizer.Sanitize("Tortilla 'casera' y \"Hacendado\" d'Or");
+
+            Assert.Equal("Tortilla 'casera' y \"Hacendado\" d'Or", sanitized);
+        }
+
+        [Fact]
         public void Sanitize_PreservesValidSpanishCharactersAndAccents()
         {
             var normalProduct = "Jamón Serrano & Tomate Frito";

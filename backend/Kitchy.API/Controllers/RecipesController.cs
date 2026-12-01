@@ -180,6 +180,26 @@ namespace Kitchy.API.Controllers
         }
 
         /// <summary>
+        /// POST /api/recipes/cook?houseId=
+        /// Cocina una receta enviando sus ingredientes (para recetas que el servidor no tiene, p. ej. creadas en el móvil
+        /// con un id local). Descuenta del inventario del hogar y avisa al chat.
+        /// </summary>
+        [HttpPost("cook")]
+        public async Task<ActionResult<CompleteCookingResultDto>> CookRecipe(
+            [FromQuery] Guid houseId,
+            [FromBody] CookRecipeRequestDto dto)
+        {
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
+            if (dto == null || dto.Ingredients == null || dto.Ingredients.Count == 0)
+            {
+                return BadRequest(new { message = "La receta no tiene ingredientes que descontar." });
+            }
+
+            var result = await _recipeService.CookRecipeAsync(houseId, CurrentUserId, dto);
+            return Ok(result);
+        }
+
+        /// <summary>
         /// POST /api/recipes/{id}/complete-cooking
         /// Descuenta los ingredientes usados de la base de datos de inventario y notifica al chat del hogar.
         /// </summary>

@@ -95,3 +95,8 @@ appsettings.Development.json
 
 # Bundle JS generado (lo produce Gradle en builds release; en debug se sirve desde Metro)
 android/app/src/main/assets/index.android.bundle
+
+# Bases de datos SQLite locales (datos y cuentas de cada desarrollador)
+*.db
+*.db-shm
+*.db-wal

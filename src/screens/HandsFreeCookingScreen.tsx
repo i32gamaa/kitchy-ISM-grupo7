@@ -21,7 +21,7 @@ import { setInventory } from '../store/inventorySlice';
 import { RecipeDeltaModal } from '../components/RecipeDeltaModal';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { SpeechSynthesisService } from '../services/speechSynthesisService';
-import { RecipeService } from '../services/recipeService';
+import { RecipeService, CookingError } from '../services/recipeService';
 import { ApiService } from '../services/api';
 import { HapticFeedback } from '../services/haptics';
 import { cookingScaleFactor } from '../utils/recipeScale';
@@ -141,22 +141,26 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({
     isFinishingRef.current = true;
 
     // El servidor es la fuente de verdad del descuento (casa productos por nombre y convierte unidades)
-    const result = await RecipeService.completeCooking(
-      activeRecipe.id,
-      houseId,
-      // servingsMultiplier del store son PERSONAS; el servidor espera el factor sobre las raciones de la receta
-      cookingScaleFactor(
-        recipesState.servingsMultiplier,
-        activeRecipe.servings,
-      ),
-    );
-
-    if (!result) {
-      isFinishingRef.current = false;
-      KitchyAlert.show(
-        'No se pudo finalizar la receta',
-        'No hay conexión con el servidor, así que no se ha descontado nada de tu despensa. Inténtalo de nuevo cuando recuperes la conexión.',
+    let result;
+    try {
+      result = await RecipeService.completeCooking(
+        activeRecipe,
+        houseId,
+        // servingsMultiplier del store son PERSONAS; el servidor espera el factor sobre las raciones de la receta
+        cookingScaleFactor(
+          recipesState.servingsMultiplier,
+          activeRecipe.servings,
+        ),
       );
+    } catch (err) {
+      isFinishingRef.current = false;
+      const detail =
+        err instanceof CookingError && err.kind === 'network'
+          ? 'No hay conexión con el servidor, así que no se ha descontado nada de tu despensa. Inténtalo de nuevo cuando recuperes la conexión.'
+          : `${
+              err instanceof Error ? err.message : 'Error desconocido.'
+            } No se ha descontado nada de tu despensa.`;
+      KitchyAlert.show('No se pudo finalizar la receta', detail);
       return;
     }
 
