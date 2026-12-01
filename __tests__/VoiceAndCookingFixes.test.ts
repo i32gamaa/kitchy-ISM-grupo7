@@ -61,6 +61,74 @@ describe('VoiceRecognitionService: un comando por frase', () => {
   });
 });
 
+describe('VoiceRecognitionService: reconocedores que solo entregan texto en los parciales (Xiaomi)', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    jest.spyOn(PermissionsManager, 'requestAudioPermission').mockResolvedValue(true);
+    await VoiceRecognitionService.destroy();
+  });
+  afterEach(async () => {
+    await VoiceRecognitionService.destroy();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test('final VACÍO: se usa el último parcial como resultado (una sola vez)', async () => {
+    const onResult = jest.fn();
+    await VoiceRecognitionService.startListening(onResult);
+
+    (Voice as any).onSpeechPartialResults({ value: ['pasa'] });
+    (Voice as any).onSpeechPartialResults({ value: ['pasa al siguiente paso'] });
+    expect(onResult).not.toHaveBeenCalled(); // los parciales no ejecutan nada por sí solos
+
+    (Voice as any).onSpeechResults({ value: [] }); // final sin texto, como el de MIUI
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult).toHaveBeenCalledWith('pasa al siguiente paso');
+
+    jest.advanceTimersByTime(VoiceRecognitionService.PARTIAL_SETTLE_MS + 50);
+    expect(onResult).toHaveBeenCalledTimes(1); // el temporizador no lo repite
+  });
+
+  test('si nunca llega un final, el parcial estable se da por final tras el silencio', async () => {
+    const onResult = jest.fn();
+    await VoiceRecognitionService.startListening(onResult);
+
+    (Voice as any).onSpeechPartialResults({ value: ['siguiente paso'] });
+    jest.advanceTimersByTime(VoiceRecognitionService.PARTIAL_SETTLE_MS - 100);
+    expect(onResult).not.toHaveBeenCalled(); // aún podría seguir hablando
+
+    jest.advanceTimersByTime(200);
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult).toHaveBeenCalledWith('siguiente paso');
+  });
+
+  test('un parcial que cambia reinicia la espera (no ejecuta frases a medias)', async () => {
+    const onResult = jest.fn();
+    await VoiceRecognitionService.startListening(onResult);
+
+    (Voice as any).onSpeechPartialResults({ value: ['pasa'] });
+    jest.advanceTimersByTime(800);
+    (Voice as any).onSpeechPartialResults({ value: ['pasa al paso 3'] });
+    jest.advanceTimersByTime(800);
+    expect(onResult).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(500);
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult).toHaveBeenCalledWith('pasa al paso 3');
+  });
+
+  test('un final con texto tras el parcial no duplica el comando', async () => {
+    const onResult = jest.fn();
+    await VoiceRecognitionService.startListening(onResult);
+
+    (Voice as any).onSpeechPartialResults({ value: ['repite el paso'] });
+    jest.advanceTimersByTime(VoiceRecognitionService.PARTIAL_SETTLE_MS + 10);
+    (Voice as any).onSpeechResults({ value: ['Repite el paso'] });
+
+    expect(onResult).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('RecipeService.completeCooking: nunca inventa un resultado', () => {
   const originalFetch = (globalThis as any).fetch;
   afterEach(() => {

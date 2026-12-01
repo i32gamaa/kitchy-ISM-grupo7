@@ -31,6 +31,13 @@ export class VoiceRecognitionService {
   private static lastFinal: { text: string; at: number } | null = null;
   /** Ventana en la que un mismo resultado final se considera duplicado (Android lo emite a veces dos veces). */
   static readonly DUPLICATE_WINDOW_MS = 1500;
+  /**
+   * Silencio tras el último resultado parcial a partir del cual el parcial se da por final. Algunos reconocedores
+   * (SODA de Xiaomi/MIUI) entregan el texto solo en los parciales y un resultado final VACÍO.
+   */
+  static readonly PARTIAL_SETTLE_MS = 1200;
+  private static lastPartial: string | null = null;
+  private static partialTimer: any = null;
   private static onErrorHandler: VoiceErrorCallback | null = null;
   private static onEndHandler: VoiceEndCallback | null = null;
   private static isInitialized: boolean = false;
@@ -56,6 +63,7 @@ export class VoiceRecognitionService {
     Voice.onSpeechStart = () => {
       this.isRecognizing = true;
       this.isListening = true;
+      this.clearPartial();
     };
 
     Voice.onSpeechEnd = () => {
@@ -117,29 +125,66 @@ export class VoiceRecognitionService {
       }
     };
 
-    // Solo el resultado FINAL ejecuta comandos. Los parciales ("pasa", "pasa al", "pasa al siguiente"...)
-    // antes disparaban el comando varias veces por frase y saltaban varios pasos.
+    // Solo un resultado FINAL ejecuta comandos. Los parciales ("pasa", "pasa al", "pasa al siguiente"...) antes
+    // disparaban el comando varias veces por frase y saltaban varios pasos. Si el reconocedor no entrega texto en el
+    // final (resultado vacío), se usa el último parcial: ver flushPartial().
     Voice.onSpeechResults = (e: SpeechResultsEvent) => {
       const transcript = e.value?.[0];
-      if (!transcript || !this.onResultHandler) return;
-
-      const now = Date.now();
-      const norm = transcript.trim().toLowerCase();
-      if (this.lastFinal && this.lastFinal.text === norm && now - this.lastFinal.at < this.DUPLICATE_WINDOW_MS) {
-        return;
+      if (transcript) {
+        this.deliverFinal(transcript);
+      } else {
+        this.flushPartial();
       }
-      this.lastFinal = { text: norm, at: now };
-      this.onResultHandler(transcript);
     };
 
     Voice.onSpeechPartialResults = (e: SpeechResultsEvent) => {
       const transcript = e.value?.[0];
-      if (transcript && this.onPartialHandler) {
-        this.onPartialHandler(transcript);
-      }
+      if (!transcript) return;
+      this.lastPartial = transcript;
+      if (this.onPartialHandler) this.onPartialHandler(transcript);
+
+      // Si tras este parcial hay silencio y no llega un final con texto, se da por final
+      if (this.partialTimer) clearTimeout(this.partialTimer);
+      this.partialTimer = setTimeout(
+        () => this.flushPartial(),
+        this.PARTIAL_SETTLE_MS,
+      );
     };
 
     this.isInitialized = true;
+  }
+
+  private static clearPartial() {
+    this.lastPartial = null;
+    if (this.partialTimer) {
+      clearTimeout(this.partialTimer);
+      this.partialTimer = null;
+    }
+  }
+
+  /** Entrega un resultado final al manejador, descartando el mismo texto repetido en la ventana de duplicados. */
+  private static deliverFinal(transcript: string) {
+    this.clearPartial();
+    if (!transcript || !this.onResultHandler) return;
+
+    const now = Date.now();
+    const norm = transcript.trim().toLowerCase();
+    if (
+      this.lastFinal &&
+      this.lastFinal.text === norm &&
+      now - this.lastFinal.at < this.DUPLICATE_WINDOW_MS
+    ) {
+      return;
+    }
+    this.lastFinal = { text: norm, at: now };
+    this.onResultHandler(transcript);
+  }
+
+  /** Convierte el último parcial pendiente en resultado final. */
+  private static flushPartial() {
+    const pending = this.lastPartial;
+    this.clearPartial();
+    if (pending) this.deliverFinal(pending);
   }
 
   private static scheduleRestart(delayMs = 250) {
@@ -159,7 +204,10 @@ export class VoiceRecognitionService {
         await Voice.start('es-ES', this.getVoiceOptions());
         this.isListening = true;
       } catch (err: any) {
-        console.warn('[VoiceRecognitionService] Rearm attempt warning:', err?.message || err);
+        console.warn(
+          '[VoiceRecognitionService] Rearm attempt warning:',
+          err?.message || err,
+        );
         if (this.shouldKeepListening) {
           this.scheduleRestart(700);
         }
@@ -171,12 +219,13 @@ export class VoiceRecognitionService {
     onResult: VoiceResultCallback,
     onError?: VoiceErrorCallback,
     onEnd?: VoiceEndCallback,
-    onPartial?: VoiceResultCallback
+    onPartial?: VoiceResultCallback,
   ): Promise<boolean> {
     this.init();
     this.onResultHandler = onResult;
     this.onPartialHandler = onPartial || null;
     this.lastFinal = null;
+    this.clearPartial();
     this.onErrorHandler = onError || null;
     this.onEndHandler = onEnd || null;
 
@@ -212,7 +261,8 @@ export class VoiceRecognitionService {
     } catch (err: any) {
       this.isListening = false;
       this.shouldKeepListening = false;
-      const msg = err?.message || 'Servicio de voz no disponible en este dispositivo';
+      const msg =
+        err?.message || 'Servicio de voz no disponible en este dispositivo';
       if (onError) onError(msg);
       return false;
     }
@@ -220,6 +270,7 @@ export class VoiceRecognitionService {
 
   static async stopListening(): Promise<void> {
     this.shouldKeepListening = false;
+    this.clearPartial();
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
@@ -239,6 +290,7 @@ export class VoiceRecognitionService {
 
   static async destroy(): Promise<void> {
     this.shouldKeepListening = false;
+    this.clearPartial();
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
