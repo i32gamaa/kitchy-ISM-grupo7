@@ -36,6 +36,8 @@ export class VoiceRecognitionService {
    * (SODA de Xiaomi/MIUI) entregan el texto solo en los parciales y un resultado final VACÍO.
    */
   static readonly PARTIAL_SETTLE_MS = 1200;
+  /** Espera tras el fin de la frase antes de reiniciar la escucha (el resultado puede tardar en llegar). */
+  static readonly RESTART_AFTER_SPEECH_END_MS = 1500;
   private static lastPartial: string | null = null;
   private static partialTimer: any = null;
   private static onErrorHandler: VoiceErrorCallback | null = null;
@@ -63,14 +65,18 @@ export class VoiceRecognitionService {
     Voice.onSpeechStart = () => {
       this.isRecognizing = true;
       this.isListening = true;
-      this.clearPartial();
+      // Una sesión nueva no debe perder un parcial pendiente de la anterior
+      this.flushPartial();
     };
 
     Voice.onSpeechEnd = () => {
       this.isRecognizing = false;
       // Si el usuario no ha pulsado pausar, auto-rearmar la escucha continua en cocina
       if (this.shouldKeepListening) {
-        this.scheduleRestart(250);
+        // No se reinicia al instante: algunos reconocedores (Xiaomi) entregan el resultado entre 0,3 y 1 s DESPUÉS
+        // del fin de la frase y reiniciar antes lo cancelaba (la orden se perdía). Cuando llega el resultado o un
+        // error se rearma antes (ver onSpeechResults / onSpeechError).
+        this.scheduleRestart(this.RESTART_AFTER_SPEECH_END_MS);
       } else {
         this.isListening = false;
         if (this.onEndHandler) {
@@ -98,9 +104,10 @@ export class VoiceRecognitionService {
         errMsg.toLowerCase().includes('no match') ||
         errMsg.toLowerCase().includes('busy');
 
-      if (this.shouldKeepListening && isTransient) {
-        // En un entorno de cocina, el silencio o ruido de sartenes no debe apagar el micrófono
-        this.scheduleRestart(300);
+      if (isTransient) {
+        // Silencio o "no he entendido": nunca es un fallo que mostrar al usuario. También se emite al PARAR el
+        // micrófono, y antes aparecía un aviso rojo "7/No match". En cocina el ruido no debe apagar el micrófono.
+        if (this.shouldKeepListening) this.scheduleRestart(300);
         return;
       }
 
@@ -135,6 +142,8 @@ export class VoiceRecognitionService {
       } else {
         this.flushPartial();
       }
+      // El resultado ya está entregado: ahora sí se puede rearmar la escucha
+      if (this.shouldKeepListening) this.scheduleRestart(300);
     };
 
     Voice.onSpeechPartialResults = (e: SpeechResultsEvent) => {

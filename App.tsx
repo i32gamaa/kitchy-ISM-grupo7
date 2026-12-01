@@ -60,6 +60,7 @@ const MainNavigator: React.FC = () => {
   );
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const availableHouses = useAppSelector((state) => state.auth.availableHouses);
+  const isHandsFreeActive = useAppSelector((state) => state.recipes.isHandsFreeActive);
   // Ref para leer los hogares actuales dentro de los listeners NFC sin re-registrarlos en cada cambio
   const availableHousesRef = useRef(availableHouses);
   availableHousesRef.current = availableHouses;
@@ -325,7 +326,8 @@ const MainNavigator: React.FC = () => {
             )}
 
             {/* Barra de Navegación Inferior (Isla Flotante con Dynamic Island Bubble) - Solo en pestañas principales */}
-            {!isSubScreen && <BottomNavigation />}
+            {/* En manos libres la barra tapaba los comandos de voz; esa pantalla tiene su propio botón de volver */}
+            {!isSubScreen && !isHandsFreeActive && <BottomNavigation />}
 
             {/* Modal de Simulación de Sensores NFC y Geovalla de Supermercado (100m) */}
             <NfcGeofenceModal />
