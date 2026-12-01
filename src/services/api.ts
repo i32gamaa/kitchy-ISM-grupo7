@@ -1,10 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 import { House, InventoryItem, ShoppingItem } from '../types';
 
-// Única fuente de la URL del backend (10.0.2.2 solo existe en el emulador de Android).
-export const API_BASE_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:5066' : 'http://localhost:5066';
+// Única fuente de la URL del backend. En Android se usa localhost + `adb reverse tcp:5066 tcp:5066`, que funciona
+// igual en tablet/móvil real por USB y en emulador (10.0.2.2 solo existe en el emulador y no llega desde un dispositivo).
+export const API_BASE_URL = 'http://localhost:5066';
 
 export const AUTH_TOKEN_KEY = '@kitchy_jwt_token';
 export const USER_INFO_KEY = '@kitchy_user_info';
