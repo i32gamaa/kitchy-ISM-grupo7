@@ -16,6 +16,10 @@ import { logout, updateUserProfile } from '../store/authSlice';
 import { setCurrentTab, setRadarEnabled } from '../store/hardwareSlice';
 import { ApiService } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
+import {
+  KeyboardSafeView,
+  keyboardScrollProps,
+} from '../components/KeyboardSafeView';
 import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
 import { performLogout } from '../services/sessionService';
@@ -23,7 +27,7 @@ import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 
 export const ProfileScreen: React.FC = () => {
   const dispatch = useAppDispatch();
-  const auth = useAppSelector((state) => state.auth);
+  const auth = useAppSelector(state => state.auth);
 
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -31,7 +35,7 @@ export const ProfileScreen: React.FC = () => {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isRadarModalOpen, setIsRadarModalOpen] = useState(false);
 
-  const isRadarEnabled = useAppSelector((state) => state.hardware.isRadarEnabled);
+  const isRadarEnabled = useAppSelector(state => state.hardware.isRadarEnabled);
 
   const handleToggleRadar = (value: boolean) => {
     if (!value) {
@@ -68,15 +72,22 @@ export const ProfileScreen: React.FC = () => {
           quality: 0.8,
         },
         (response: any) => {
-          if (response.didCancel || !response.assets || response.assets.length === 0) {
+          if (
+            response.didCancel ||
+            !response.assets ||
+            response.assets.length === 0
+          ) {
             return;
           }
           const pickedUri = response.assets[0].uri;
           if (pickedUri) {
             dispatch(updateUserProfile({ avatarUrl: pickedUri }));
-            KitchyAlert.show('Avatar actualizado', 'Tu foto de perfil se ha guardado correctamente.');
+            KitchyAlert.show(
+              'Avatar actualizado',
+              'Tu foto de perfil se ha guardado correctamente.',
+            );
           }
-        }
+        },
       );
     } catch {
       KitchyAlert.show('Aviso', 'No fue posible abrir la galería de imágenes.');
@@ -93,12 +104,12 @@ export const ProfileScreen: React.FC = () => {
       updateUserProfile({
         fullName: editName.trim(),
         email: editEmail.trim(),
-      })
+      }),
     );
     setIsDataModalOpen(false);
     KitchyAlert.show(
       'Datos actualizados',
-      'Tu perfil ha sido actualizado correctamente.'
+      'Tu perfil ha sido actualizado correctamente.',
     );
   };
 
@@ -106,7 +117,7 @@ export const ProfileScreen: React.FC = () => {
     if (!currentPwd.trim() || !newPwd.trim()) {
       KitchyAlert.show(
         'Campos incompletos',
-        'Por favor ingresa la contraseña actual y la nueva contraseña.'
+        'Por favor ingresa la contraseña actual y la nueva contraseña.',
       );
       return;
     }
@@ -114,7 +125,7 @@ export const ProfileScreen: React.FC = () => {
     if (newPwd.length < 6) {
       KitchyAlert.show(
         'Contraseña débil',
-        'La nueva contraseña debe contener al menos 6 caracteres.'
+        'La nueva contraseña debe contener al menos 6 caracteres.',
       );
       return;
     }
@@ -122,7 +133,7 @@ export const ProfileScreen: React.FC = () => {
     if (newPwd !== confirmNewPwd) {
       KitchyAlert.show(
         'Error de coincidencia',
-        'La confirmación no coincide con la nueva contraseña.'
+        'La confirmación no coincide con la nueva contraseña.',
       );
       return;
     }
@@ -134,7 +145,7 @@ export const ProfileScreen: React.FC = () => {
 
     KitchyAlert.show(
       'Contraseña actualizada',
-      'Tu contraseña se ha cambiado correctamente.'
+      'Tu contraseña se ha cambiado correctamente.',
     );
   };
 
@@ -151,7 +162,7 @@ export const ProfileScreen: React.FC = () => {
             await performLogout(dispatch);
           },
         },
-      ]
+      ],
     );
   };
 
@@ -171,6 +182,7 @@ export const ProfileScreen: React.FC = () => {
       </View>
 
       <ScrollView
+        {...keyboardScrollProps}
         style={styles.scrollArea}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -209,7 +221,9 @@ export const ProfileScreen: React.FC = () => {
             onPress={handleChangeAvatar}
             activeOpacity={0.7}
           >
-            <Text style={styles.changePhotoBtnText}>Cambiar foto de perfil</Text>
+            <Text style={styles.changePhotoBtnText}>
+              Cambiar foto de perfil
+            </Text>
           </TouchableOpacity>
 
           {/* Badge del Hogar Activo */}
@@ -274,8 +288,20 @@ export const ProfileScreen: React.FC = () => {
         {/* Tarjeta de Control: Radar de Supermercados con Switch */}
         <View style={styles.actionRowCard}>
           <View style={styles.actionRowLeft}>
-            <View style={[styles.actionIconBox, isRadarEnabled && { backgroundColor: 'rgba(16, 185, 129, 0.15)', borderColor: '#10B981' }]}>
-              <VectorIcon name="radar" size={18} color={isRadarEnabled ? '#10B981' : '#6B7280'} />
+            <View
+              style={[
+                styles.actionIconBox,
+                isRadarEnabled && {
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  borderColor: '#10B981',
+                },
+              ]}
+            >
+              <VectorIcon
+                name="radar"
+                size={18}
+                color={isRadarEnabled ? '#10B981' : '#6B7280'}
+              />
             </View>
             <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.actionRowTitle}>Radar de Supermercados</Text>
@@ -310,7 +336,9 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.actionIconSymbol}>?</Text>
             </View>
             <View>
-              <Text style={styles.actionRowTitle}>Preguntas Frecuentes (FAQ)</Text>
+              <Text style={styles.actionRowTitle}>
+                Preguntas Frecuentes (FAQ)
+              </Text>
               <Text style={styles.actionRowDesc}>
                 Escáner OCR, semáforo de caducidad y multihogar
               </Text>
@@ -344,9 +372,8 @@ export const ProfileScreen: React.FC = () => {
         <View style={styles.systemInfoCard}>
           <Text style={styles.systemInfoTitle}>Seguridad y Privacidad</Text>
           <Text style={styles.systemInfoText}>
-            • Cifrado seguro de credenciales y datos{'\n'}
-            • Sincronización en tiempo real{'\n'}
-            • Aislamiento y privacidad por hogar
+            • Cifrado seguro de credenciales y datos{'\n'}• Sincronización en
+            tiempo real{'\n'}• Aislamiento y privacidad por hogar
           </Text>
         </View>
 
@@ -368,7 +395,7 @@ export const ProfileScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setIsDataModalOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardSafeView style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Editar Mis Datos</Text>
 
@@ -412,7 +439,7 @@ export const ProfileScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeView>
       </Modal>
 
       {/* Modal: Cambiar Contraseña */}
@@ -422,7 +449,7 @@ export const ProfileScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setIsPasswordModalOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardSafeView style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Cambiar Contraseña</Text>
             <Text style={styles.modalSubtitle}>
@@ -442,7 +469,9 @@ export const ProfileScreen: React.FC = () => {
             </View>
 
             <View style={styles.modalInputGroup}>
-              <Text style={styles.modalInputLabel}>NUEVA CONTRASEÑA (MÍN. 6 CARACTERES)</Text>
+              <Text style={styles.modalInputLabel}>
+                NUEVA CONTRASEÑA (MÍN. 6 CARACTERES)
+              </Text>
               <TextInput
                 style={styles.modalTextInput}
                 value={newPwd}
@@ -454,7 +483,9 @@ export const ProfileScreen: React.FC = () => {
             </View>
 
             <View style={styles.modalInputGroup}>
-              <Text style={styles.modalInputLabel}>CONFIRMAR NUEVA CONTRASEÑA</Text>
+              <Text style={styles.modalInputLabel}>
+                CONFIRMAR NUEVA CONTRASEÑA
+              </Text>
               <TextInput
                 style={styles.modalTextInput}
                 value={confirmNewPwd}
@@ -481,7 +512,7 @@ export const ProfileScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeView>
       </Modal>
 
       {/* Modal: Preguntas Frecuentes (FAQ) */}
@@ -498,39 +529,66 @@ export const ProfileScreen: React.FC = () => {
               Guía de uso y funcionamiento del ecosistema Kitchy
             </Text>
 
-            <ScrollView style={styles.infoScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.infoScroll}
+              showsVerticalScrollIndicator={false}
+            >
               <View style={styles.faqItem}>
-                <Text style={styles.faqQuestion}>¿Cómo funciona el escaneo OCR de tickets?</Text>
+                <Text style={styles.faqQuestion}>
+                  ¿Cómo funciona el escaneo OCR de tickets?
+                </Text>
                 <Text style={styles.faqAnswer}>
-                  Kitchy utiliza reconocimiento óptico de caracteres (OCR) sobre la imagen capturada para extraer artículos, cantidades y precios. Si el formato coincide con tickets habituales de supermercado, se clasifican automáticamente en tu despensa.
+                  Kitchy utiliza reconocimiento óptico de caracteres (OCR) sobre
+                  la imagen capturada para extraer artículos, cantidades y
+                  precios. Si el formato coincide con tickets habituales de
+                  supermercado, se clasifican automáticamente en tu despensa.
                 </Text>
               </View>
 
               <View style={styles.faqItem}>
-                <Text style={styles.faqQuestion}>¿Cómo se calcula el semáforo de caducidad?</Text>
+                <Text style={styles.faqQuestion}>
+                  ¿Cómo se calcula el semáforo de caducidad?
+                </Text>
                 <Text style={styles.faqAnswer}>
-                  Los alimentos en estado crítico (menos de 48 horas) se marcan en rojo o ámbar. El algoritmo asigna fechas estimadas según el tipo de producto (carne 1-2 días, lácteos 3-5 días, no perecederos 14+ días), siempre editables a mano.
+                  Los alimentos en estado crítico (menos de 48 horas) se marcan
+                  en rojo o ámbar. El algoritmo asigna fechas estimadas según el
+                  tipo de producto (carne 1-2 días, lácteos 3-5 días, no
+                  perecederos 14+ días), siempre editables a mano.
                 </Text>
               </View>
 
               <View style={styles.faqItem}>
-                <Text style={styles.faqQuestion}>¿Cómo se sincroniza el inventario entre compañeros?</Text>
+                <Text style={styles.faqQuestion}>
+                  ¿Cómo se sincroniza el inventario entre compañeros?
+                </Text>
                 <Text style={styles.faqAnswer}>
-                  Cada hogar sincroniza su inventario en tiempo real. Cualquier alta, modificación o consumo de alimentos se actualiza inmediatamente en los dispositivos de todos los miembros del hogar.
+                  Cada hogar sincroniza su inventario en tiempo real. Cualquier
+                  alta, modificación o consumo de alimentos se actualiza
+                  inmediatamente en los dispositivos de todos los miembros del
+                  hogar.
                 </Text>
               </View>
 
               <View style={styles.faqItem}>
-                <Text style={styles.faqQuestion}>¿Cómo funciona la geovalla de compra urgente?</Text>
+                <Text style={styles.faqQuestion}>
+                  ¿Cómo funciona la geovalla de compra urgente?
+                </Text>
                 <Text style={styles.faqAnswer}>
-                  Cuando marcas la lista como urgente y te aproximas a menos de 150 metros de un supermercado abierto, Kitchy te envía un aviso para que puedas comprar lo que falta sin duplicar gastos.
+                  Cuando marcas la lista como urgente y te aproximas a menos de
+                  150 metros de un supermercado abierto, Kitchy te envía un
+                  aviso para que puedas comprar lo que falta sin duplicar
+                  gastos.
                 </Text>
               </View>
 
               <View style={styles.faqItem}>
-                <Text style={styles.faqQuestion}>¿Cómo añado alimentos a la lista de la compra?</Text>
+                <Text style={styles.faqQuestion}>
+                  ¿Cómo añado alimentos a la lista de la compra?
+                </Text>
                 <Text style={styles.faqAnswer}>
-                  Puedes añadir artículos escribiendo su nombre en el campo de texto y pulsando Enter o el botón (+), o utilizar el micrófono del teclado de tu dispositivo para dictarlo rápidamente.
+                  Puedes añadir artículos escribiendo su nombre en el campo de
+                  texto y pulsando Enter o el botón (+), o utilizar el micrófono
+                  del teclado de tu dispositivo para dictarlo rápidamente.
                 </Text>
               </View>
             </ScrollView>
@@ -559,39 +617,63 @@ export const ProfileScreen: React.FC = () => {
               Compromiso de protección de datos personales de Kitchy ISM
             </Text>
 
-            <ScrollView style={styles.infoScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.infoScroll}
+              showsVerticalScrollIndicator={false}
+            >
               <View style={styles.privacySection}>
-                <Text style={styles.privacyHeading}>1. Aislamiento Estricto por Hogar</Text>
+                <Text style={styles.privacyHeading}>
+                  1. Aislamiento Estricto por Hogar
+                </Text>
                 <Text style={styles.privacyBody}>
-                  Tus datos de despensa, compras y mensajes están protegidos y aislados, garantizando que únicamente los miembros autorizados de tu hogar tengan acceso.
+                  Tus datos de despensa, compras y mensajes están protegidos y
+                  aislados, garantizando que únicamente los miembros autorizados
+                  de tu hogar tengan acceso.
                 </Text>
               </View>
 
               <View style={styles.privacySection}>
-                <Text style={styles.privacyHeading}>2. Criptografía y Almacenamiento Seguro</Text>
+                <Text style={styles.privacyHeading}>
+                  2. Criptografía y Almacenamiento Seguro
+                </Text>
                 <Text style={styles.privacyBody}>
-                  Las contraseñas se almacenan mediante algoritmos de cifrado irreversible y seguro. Todas las comunicaciones con el servidor emplean cifrado seguro TLS de extremo a extremo.
+                  Las contraseñas se almacenan mediante algoritmos de cifrado
+                  irreversible y seguro. Todas las comunicaciones con el
+                  servidor emplean cifrado seguro TLS de extremo a extremo.
                 </Text>
               </View>
 
               <View style={styles.privacySection}>
-                <Text style={styles.privacyHeading}>3. Privacidad de Geolocalización (Zero-Tracking)</Text>
+                <Text style={styles.privacyHeading}>
+                  3. Privacidad de Geolocalización (Zero-Tracking)
+                </Text>
                 <Text style={styles.privacyBody}>
-                  La comprobación de cercanía a supermercados se realiza localmente en el dispositivo. Kitchy nunca almacena tu historial de ubicaciones ni envía tus coordenadas GPS al servidor.
+                  La comprobación de cercanía a supermercados se realiza
+                  localmente en el dispositivo. Kitchy nunca almacena tu
+                  historial de ubicaciones ni envía tus coordenadas GPS al
+                  servidor.
                 </Text>
               </View>
 
               <View style={styles.privacySection}>
-                <Text style={styles.privacyHeading}>4. Datos de Audio y Reconocimiento de Voz</Text>
+                <Text style={styles.privacyHeading}>
+                  4. Datos de Audio y Reconocimiento de Voz
+                </Text>
                 <Text style={styles.privacyBody}>
-                  El micrófono únicamente se activa cuando inicias la captura conscientemente. Las transcripciones no se guardan como archivos de audio ni se comparten con terceros.
+                  El micrófono únicamente se activa cuando inicias la captura
+                  conscientemente. Las transcripciones no se guardan como
+                  archivos de audio ni se comparten con terceros.
                 </Text>
               </View>
 
               <View style={styles.privacySection}>
-                <Text style={styles.privacyHeading}>5. Derechos del Usuario (ARCO / RGPD)</Text>
+                <Text style={styles.privacyHeading}>
+                  5. Derechos del Usuario (ARCO / RGPD)
+                </Text>
                 <Text style={styles.privacyBody}>
-                  Tienes derecho a acceder, rectificar o solicitar la eliminación total de tu cuenta y datos en cualquier momento desde esta pantalla o contactando con el administrador.
+                  Tienes derecho a acceder, rectificar o solicitar la
+                  eliminación total de tu cuenta y datos en cualquier momento
+                  desde esta pantalla o contactando con el administrador.
                 </Text>
               </View>
             </ScrollView>
@@ -991,4 +1073,3 @@ const styles = StyleSheet.create({
     fontFamily: Typography.body,
   },
 });
-

@@ -141,6 +141,7 @@ export const RecipeCard: React.FC<{
       <View style={styles.cardActionsRow}>
         <View style={styles.leftActions}>
           <TouchableOpacity
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.iconActionButton}
             onPress={() => {
               HapticFeedback.selectionAsync();
@@ -158,6 +159,7 @@ export const RecipeCard: React.FC<{
           </TouchableOpacity>
 
           <TouchableOpacity
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.iconActionButton}
             onPress={() => onEdit(recipe)}
             activeOpacity={0.7}
@@ -167,6 +169,7 @@ export const RecipeCard: React.FC<{
           </TouchableOpacity>
 
           <TouchableOpacity
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.iconActionButton}
             onPress={() => onShare(recipe)}
             activeOpacity={0.7}
@@ -176,6 +179,7 @@ export const RecipeCard: React.FC<{
           </TouchableOpacity>
 
           <TouchableOpacity
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.iconActionButton}
             onPress={() => {
               HapticFeedback.selectionAsync();

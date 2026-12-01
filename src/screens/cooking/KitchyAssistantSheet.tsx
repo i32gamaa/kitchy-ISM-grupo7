@@ -9,6 +9,10 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
+import {
+  KeyboardSafeView,
+  keyboardScrollProps,
+} from '../../components/KeyboardSafeView';
 import { Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 
@@ -49,7 +53,7 @@ export const KitchyAssistantSheet: React.FC<{
       animationType="slide"
       onRequestClose={() => onClose()}
     >
-      <View style={styles.assistantModalBackdrop}>
+      <KeyboardSafeView style={styles.assistantModalBackdrop}>
         <TouchableOpacity
           style={styles.assistantBackdropDismiss}
           activeOpacity={1}
@@ -85,6 +89,7 @@ export const KitchyAssistantSheet: React.FC<{
           </View>
 
           <ScrollView
+            {...keyboardScrollProps}
             style={styles.assistantSheetScroll}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 24 }}
@@ -212,7 +217,7 @@ export const KitchyAssistantSheet: React.FC<{
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardSafeView>
     </Modal>
   );
 };
@@ -227,6 +232,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   assistantBottomSheet: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     backgroundColor: '#1C1C1E',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

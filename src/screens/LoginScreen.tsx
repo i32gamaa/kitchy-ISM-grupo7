@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
-  Dimensions,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -25,8 +24,6 @@ interface LoginScreenProps {
   onNavigateToRegister: () => void;
   onLoginSuccess: () => void;
 }
-
-const { width } = Dimensions.get('window');
 
 // Fotografía fotorrealista de alta calidad de una cocina oscura, minimalista y elegante
 const DARK_KITCHEN_BG =

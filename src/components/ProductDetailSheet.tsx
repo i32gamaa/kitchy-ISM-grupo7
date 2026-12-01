@@ -9,6 +9,7 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
+import { KeyboardSafeView, keyboardScrollProps } from './KeyboardSafeView';
 import { Colors, Typography } from '../theme';
 import { InventoryItem } from '../types';
 import { VectorIcon } from './VectorIcon';
@@ -52,11 +53,15 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isCalendarModalVisible, setIsCalendarModalVisible] = useState(false);
-  const [quantityInputText, setQuantityInputText] = useState(item ? String(item.quantity) : '1');
+  const [quantityInputText, setQuantityInputText] = useState(
+    item ? String(item.quantity) : '1',
+  );
   const longPressTimerRef = useRef<any>(null);
 
-  const initialCategory = item?.category || (item ? determineCategory(item) : 'Otros Alimentos');
-  const [currentCategory, setCurrentCategory] = useState<string>(initialCategory);
+  const initialCategory =
+    item?.category || (item ? determineCategory(item) : 'Otros Alimentos');
+  const [currentCategory, setCurrentCategory] =
+    useState<string>(initialCategory);
 
   useEffect(() => {
     if (item) {
@@ -135,7 +140,9 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
 
   const handleQuickDateChange = (daysToAdd: number) => {
     HapticFeedback.selectionAsync();
-    const newDate = new Date(Date.now() + daysToAdd * 24 * 3600 * 1000).toISOString();
+    const newDate = new Date(
+      Date.now() + daysToAdd * 24 * 3600 * 1000,
+    ).toISOString();
     onUpdateExpiration(item, newDate);
     setIsDatePickerOpen(false);
   };
@@ -150,7 +157,11 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
   const formattedExpiration = () => {
     try {
       const d = new Date(item.expirationDate);
-      return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+      return d.toLocaleDateString('es-ES', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
     } catch {
       return 'Fecha no disponible';
     }
@@ -166,7 +177,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
+      <KeyboardSafeView style={styles.backdrop}>
         <TouchableOpacity
           style={styles.backdropTouchable}
           activeOpacity={1}
@@ -182,9 +193,13 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
             <Image
               source={{
                 uri:
-                  item.imageUrl && !item.imageUrl.includes('photo-1546069901-ba9599a7e63c')
+                  item.imageUrl &&
+                  !item.imageUrl.includes('photo-1546069901-ba9599a7e63c')
                     ? item.imageUrl
-                    : getProductImageUrl(item.name, currentCategory || item.category),
+                    : getProductImageUrl(
+                        item.name,
+                        currentCategory || item.category,
+                      ),
               }}
               style={styles.headerImage}
               resizeMode="cover"
@@ -206,12 +221,17 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
             </View>
           </View>
 
-          <ScrollView style={styles.bodyContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            {...keyboardScrollProps}
+            style={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Título y Metadata */}
             <View style={styles.titleSection}>
               <Text style={styles.productName}>{item.name}</Text>
               <Text style={styles.addedByText}>
-                {item.location} • Añadido por <Text style={styles.boldText}>{item.addedByUserId}</Text>
+                {item.location} • Añadido por{' '}
+                <Text style={styles.boldText}>{item.addedByUserId}</Text>
               </Text>
             </View>
 
@@ -219,11 +239,19 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
             <View style={styles.categoryCard}>
               <View style={styles.categoryCardHeader}>
                 <View style={styles.categoryCardTitleRow}>
-                  <VectorIcon name="layers" size={14} color={Colors.primaryGreen} />
-                  <Text style={styles.categoryCardHeading}>CATEGORÍA DEL ALIMENTO</Text>
+                  <VectorIcon
+                    name="layers"
+                    size={14}
+                    color={Colors.primaryGreen}
+                  />
+                  <Text style={styles.categoryCardHeading}>
+                    CATEGORÍA DEL ALIMENTO
+                  </Text>
                 </View>
                 <View style={styles.activeCategoryPill}>
-                  <Text style={styles.activeCategoryPillText}>{currentCategory}</Text>
+                  <Text style={styles.activeCategoryPillText}>
+                    {currentCategory}
+                  </Text>
                 </View>
               </View>
 
@@ -236,7 +264,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.categoryChipsScroll}
               >
-                {AVAILABLE_CATEGORIES.map((cat) => {
+                {AVAILABLE_CATEGORIES.map(cat => {
                   const isSelected = currentCategory === cat;
                   return (
                     <TouchableOpacity
@@ -274,12 +302,18 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                   <View
                     style={[
                       styles.urgencyDot,
-                      isRed ? styles.dotRed : isAmber ? styles.dotAmber : styles.dotGreen,
+                      isRed
+                        ? styles.dotRed
+                        : isAmber
+                        ? styles.dotAmber
+                        : styles.dotGreen,
                     ]}
                   />
                   <View>
                     <Text style={styles.metaLabel}>Caducidad estimada</Text>
-                    <Text style={styles.metaValue}>{formattedExpiration()}</Text>
+                    <Text style={styles.metaValue}>
+                      {formattedExpiration()}
+                    </Text>
                   </View>
                 </View>
 
@@ -289,7 +323,11 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                     onPress={() => setIsCalendarModalVisible(true)}
                     activeOpacity={0.7}
                   >
-                    <VectorIcon name="calendar" size={15} color={Colors.primaryGreen} />
+                    <VectorIcon
+                      name="calendar"
+                      size={15}
+                      color={Colors.primaryGreen}
+                    />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -305,7 +343,9 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
               {/* Selector Rápido de Fecha y Botón de Calendario */}
               {isDatePickerOpen && (
                 <View style={styles.datePickerContainer}>
-                  <Text style={styles.datePickerTitle}>Selecciona periodo o calendario:</Text>
+                  <Text style={styles.datePickerTitle}>
+                    Selecciona periodo o calendario:
+                  </Text>
                   <View style={styles.datePillsRow}>
                     <TouchableOpacity
                       style={styles.datePill}
@@ -336,7 +376,9 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                       onPress={() => setIsCalendarModalVisible(true)}
                     >
                       <VectorIcon name="calendar" size={12} color="#000000" />
-                      <Text style={styles.datePillCalendarText}>Abrir Calendario</Text>
+                      <Text style={styles.datePillCalendarText}>
+                        Abrir Calendario
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -369,7 +411,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                   <TextInput
                     style={styles.quantityInput}
                     value={quantityInputText}
-                    onChangeText={(text) => {
+                    onChangeText={text => {
                       setQuantityInputText(text);
                       const parsed = parseInt(text.replace(/[^0-9]/g, ''), 10);
                       if (!isNaN(parsed)) {
@@ -382,7 +424,10 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                       }
                     }}
                     onBlur={() => {
-                      if (!quantityInputText.trim() || isNaN(Number(quantityInputText))) {
+                      if (
+                        !quantityInputText.trim() ||
+                        isNaN(Number(quantityInputText))
+                      ) {
                         setQuantityInputText(String(item.quantity));
                       }
                     }}
@@ -417,11 +462,13 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
               activeOpacity={0.8}
             >
               <VectorIcon name="trash" size={16} color="#EF4444" />
-              <Text style={styles.depleteDirectText}>Agotar alimento ahora</Text>
+              <Text style={styles.depleteDirectText}>
+                Agotar alimento ahora
+              </Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardSafeView>
 
       {/* Calendario Nativo de Precisión */}
       <CalendarPickerModal

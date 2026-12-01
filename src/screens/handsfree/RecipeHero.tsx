@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { Recipe } from '../../types';
@@ -33,11 +33,9 @@ export const RecipeHero: React.FC<{ recipe: Recipe; persons: number }> = ({
   );
 };
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 const styles = StyleSheet.create({
   heroDishCard: {
-    width: SCREEN_WIDTH,
+    width: '100%',
     height: 280,
     position: 'relative',
     backgroundColor: '#1C1C1E',

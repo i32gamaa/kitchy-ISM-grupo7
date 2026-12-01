@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   Image,
 } from 'react-native';
 import { useAppDispatch } from '../store';
@@ -17,15 +17,12 @@ interface SplashScreenProps {
   onFinish: (isAuthenticated: boolean) => void;
 }
 
-const { width } = Dimensions.get('window');
-
 // Fotografía fotorrealista de alta gama de cocina oscura y minimalista
 const DARK_KITCHEN_BG =
   'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200';
 
 // Proporción exacta del logotipo transparente (988 x 341 px -> ratio: 0.3451)
-const LOGO_WIDTH = width * 0.72;
-const LOGO_HEIGHT = LOGO_WIDTH * (341 / 988);
+const LOGO_RATIO = 341 / 988;
 
 /**
  * SplashScreen - Pantalla de Bienvenida de Alta Gama con Logotipo Oficial Kitchy.
@@ -40,6 +37,9 @@ const LOGO_HEIGHT = LOGO_WIDTH * (341 / 988);
  */
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const dispatch = useAppDispatch();
+  // Ancho dinámico: se recalcula al girar el dispositivo (tablet horizontal: logo acotado)
+  const { width } = useWindowDimensions();
+  const logoWidth = Math.min(width * 0.72, 420);
 
   // Valores de animación
   const screenOpacity = useRef(new Animated.Value(1)).current;
@@ -143,7 +143,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       >
         <Image
           source={require('../assets/images/logo_splash.png')}
-          style={styles.splashLogoImage}
+          style={[styles.splashLogoImage, { width: logoWidth, height: logoWidth * LOGO_RATIO }]}
           resizeMode="contain"
         />
 
@@ -181,8 +181,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   splashLogoImage: {
-    width: LOGO_WIDTH,
-    height: LOGO_HEIGHT,
     shadowColor: Colors.primaryGreen,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.6,

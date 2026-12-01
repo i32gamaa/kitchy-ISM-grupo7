@@ -8,6 +8,10 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
+import {
+  KeyboardSafeView,
+  keyboardScrollProps,
+} from '../../components/KeyboardSafeView';
 import { Colors, Typography } from '../../theme';
 import { shared } from './sharedStyles';
 
@@ -38,7 +42,7 @@ export const CreateHouseModal: React.FC<{
       animationType="slide"
       onRequestClose={() => onClose()}
     >
-      <View style={shared.modalBackdrop}>
+      <KeyboardSafeView style={shared.modalBackdrop}>
         <View style={shared.actionModalCard}>
           <View style={shared.modalTopBar}>
             <Text style={shared.modalTitleText}>Crear Nuevo Hogar</Text>
@@ -92,7 +96,7 @@ export const CreateHouseModal: React.FC<{
             )}
           </TouchableOpacity>
         </View>
-      </View>
+      </KeyboardSafeView>
     </Modal>
   );
 };

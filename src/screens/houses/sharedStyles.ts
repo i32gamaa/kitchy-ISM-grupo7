@@ -38,6 +38,8 @@ export const shared = StyleSheet.create({
   },
   actionModalCard: {
     width: '100%',
+    maxWidth: 560,
+    maxHeight: '88%',
     backgroundColor: '#1C1C1E',
     borderRadius: 24,
     padding: 24,

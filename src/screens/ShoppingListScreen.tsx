@@ -17,6 +17,7 @@ import { ShoppingItem } from '../types';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { determineCategory } from '../utils/inventoryGrouping';
 import { HapticFeedback } from '../services/haptics';
+import { keyboardScrollProps } from '../components/KeyboardSafeView';
 import { VectorIcon } from '../components/VectorIcon';
 import { GeofenceShoppingService } from '../services/geofenceShoppingService';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
@@ -36,17 +37,22 @@ const FILTER_CHIPS = [
 
 export const ShoppingListScreen: React.FC = () => {
   const dispatch = useAppDispatch();
-  const auth = useAppSelector((state) => state.auth);
-  const shoppingItems = useAppSelector((state) => state.shoppingList.items);
-  const activeHouse = useAppSelector((state) => state.auth.activeHouse);
-  const isUrgent = useAppSelector((state) => state.shoppingList.isUrgent);
-  const urgentModeSource = useAppSelector((state) => state.shoppingList.urgentModeSource);
-  const focusTrigger = useAppSelector((state) => state.hardware.focusShoppingInputTrigger);
+  const auth = useAppSelector(state => state.auth);
+  const shoppingItems = useAppSelector(state => state.shoppingList.items);
+  const activeHouse = useAppSelector(state => state.auth.activeHouse);
+  const isUrgent = useAppSelector(state => state.shoppingList.isUrgent);
+  const urgentModeSource = useAppSelector(
+    state => state.shoppingList.urgentModeSource,
+  );
+  const focusTrigger = useAppSelector(
+    state => state.hardware.focusShoppingInputTrigger,
+  );
   const inputRef = useRef<any>(null);
   const [newItemName, setNewItemName] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<string>('Todos');
-  const isRadarEnabled = useAppSelector((state) => state.hardware.isRadarEnabled);
-  const [isDeactivationModalVisible, setIsDeactivationModalVisible] = useState(false);
+  const isRadarEnabled = useAppSelector(state => state.hardware.isRadarEnabled);
+  const [isDeactivationModalVisible, setIsDeactivationModalVisible] =
+    useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
 
   // Recarga la lista compartida del hogar (refleja lo que han añadido o marcado otros miembros)
@@ -66,35 +72,38 @@ export const ShoppingListScreen: React.FC = () => {
     }
   }, [focusTrigger]);
 
-
   // Filtrado instantáneo local con memoización
   const filteredShoppingItems = useMemo(() => {
     if (selectedFilter === 'Todos') return shoppingItems;
 
     if (selectedFilter === 'Urgente') {
       return shoppingItems.filter(
-        (i) =>
+        i =>
           i.source === 'RecipeDelta' ||
           i.name.toLowerCase().includes('pollo') ||
           i.name.toLowerCase().includes('leche') ||
-          i.name.toLowerCase().includes('huevo')
+          i.name.toLowerCase().includes('huevo'),
       );
     }
 
-    return shoppingItems.filter((item) => {
+    return shoppingItems.filter(item => {
       const cat = item.category || determineCategory({ name: item.name });
       if (selectedFilter === 'Carne') return cat === 'Carne';
       if (selectedFilter === 'Pescado') return cat === 'Pescado';
-      if (selectedFilter === 'Lácteos y Huevos') return cat === 'Lácteos y Huevos';
-      if (selectedFilter === 'Frutas y Verduras') return cat === 'Frutas y Verduras';
-      if (selectedFilter === 'Despensa y Conservas') return cat === 'Despensa y Conservas';
-      if (selectedFilter === 'Limpieza y Hogar') return cat === 'Limpieza y Hogar';
+      if (selectedFilter === 'Lácteos y Huevos')
+        return cat === 'Lácteos y Huevos';
+      if (selectedFilter === 'Frutas y Verduras')
+        return cat === 'Frutas y Verduras';
+      if (selectedFilter === 'Despensa y Conservas')
+        return cat === 'Despensa y Conservas';
+      if (selectedFilter === 'Limpieza y Hogar')
+        return cat === 'Limpieza y Hogar';
       return cat === selectedFilter;
     });
   }, [shoppingItems, selectedFilter]);
 
-  const activeItems = filteredShoppingItems.filter((i) => !i.isChecked);
-  const completedItems = filteredShoppingItems.filter((i) => i.isChecked);
+  const activeItems = filteredShoppingItems.filter(i => !i.isChecked);
+  const completedItems = filteredShoppingItems.filter(i => i.isChecked);
 
   const handleFilterSelect = (filter: string) => {
     HapticFeedback.selectionAsync();
@@ -102,7 +111,11 @@ export const ShoppingListScreen: React.FC = () => {
   };
 
   const handleAddItem = (customName?: string) => {
-    const name = (typeof customName === 'string' && customName !== 'Manual' ? customName : newItemName).trim();
+    const name = (
+      typeof customName === 'string' && customName !== 'Manual'
+        ? customName
+        : newItemName
+    ).trim();
     if (!name) return;
 
     const newItem: ShoppingItem = {
@@ -128,7 +141,9 @@ export const ShoppingListScreen: React.FC = () => {
     const nextUrgent = !isUrgent;
     dispatch(toggleUrgencyManual());
     if (activeHouse?.id) {
-      ApiService.updateShoppingListUrgency(activeHouse.id, nextUrgent).catch(() => { });
+      ApiService.updateShoppingListUrgency(activeHouse.id, nextUrgent).catch(
+        () => {},
+      );
     }
   };
 
@@ -158,7 +173,7 @@ export const ShoppingListScreen: React.FC = () => {
       const res = await GeofenceShoppingService.simulateNearOpenSupermarket(
         dispatch,
         activeItems.length,
-        { forceTrigger: true }
+        { forceTrigger: true },
       );
       if (!res.triggered) {
         KitchyAlert.show('Simulación de Geocerca', res.message);
@@ -175,7 +190,9 @@ export const ShoppingListScreen: React.FC = () => {
         <View>
           <Text style={styles.title}>Lista de la Compra</Text>
           <View style={styles.subRow}>
-            <Text style={styles.subtitle}>Colaborativa en {activeHouse.name}</Text>
+            <Text style={styles.subtitle}>
+              Colaborativa en {activeHouse.name}
+            </Text>
             <View style={styles.signalrBadge}>
               <View style={styles.signalrDot} />
               <Text style={styles.signalrText}>SignalR Activo</Text>
@@ -185,7 +202,13 @@ export const ShoppingListScreen: React.FC = () => {
 
         {completedItems.length > 0 && (
           <TouchableOpacity
-            onPress={() => ShoppingListSync.clearChecked(dispatch, activeHouse.id, completedItems)}
+            onPress={() =>
+              ShoppingListSync.clearChecked(
+                dispatch,
+                activeHouse.id,
+                completedItems,
+              )
+            }
             style={styles.clearBtn}
           >
             <Text style={styles.clearBtnText}>Limpiar listos</Text>
@@ -194,10 +217,17 @@ export const ShoppingListScreen: React.FC = () => {
       </View>
 
       {/* Control Switch Elegante: Radar de Supermercados con Glassmorphism */}
-      <View style={[styles.radarCard, isRadarEnabled && styles.radarCardActive]}>
+      <View
+        style={[styles.radarCard, isRadarEnabled && styles.radarCardActive]}
+      >
         <View style={styles.radarTopRow}>
           <View style={styles.radarLeftCol}>
-            <View style={[styles.radarIconBubble, isRadarEnabled && styles.radarIconBubbleActive]}>
+            <View
+              style={[
+                styles.radarIconBubble,
+                isRadarEnabled && styles.radarIconBubbleActive,
+              ]}
+            >
               <VectorIcon
                 name="radar"
                 size={20}
@@ -206,11 +236,30 @@ export const ShoppingListScreen: React.FC = () => {
             </View>
             <View style={styles.radarTextCol}>
               <View style={styles.radarTitleRow}>
-                <Text style={[styles.radarTitle, isRadarEnabled && styles.radarTitleActive]}>
+                <Text
+                  style={[
+                    styles.radarTitle,
+                    isRadarEnabled && styles.radarTitleActive,
+                  ]}
+                >
                   Radar de Supermercados
                 </Text>
-                <View style={[styles.radarBadge, isRadarEnabled ? styles.radarBadgeActive : styles.radarBadgeInactive]}>
-                  <Text style={[styles.radarBadgeText, isRadarEnabled ? styles.radarBadgeTextActive : styles.radarBadgeTextInactive]}>
+                <View
+                  style={[
+                    styles.radarBadge,
+                    isRadarEnabled
+                      ? styles.radarBadgeActive
+                      : styles.radarBadgeInactive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.radarBadgeText,
+                      isRadarEnabled
+                        ? styles.radarBadgeTextActive
+                        : styles.radarBadgeTextInactive,
+                    ]}
+                  >
                     {isRadarEnabled ? '< 150m • Cooldown 1h' : 'Inactivo'}
                   </Text>
                 </View>
@@ -237,7 +286,12 @@ export const ShoppingListScreen: React.FC = () => {
       <View style={[styles.urgencyCard, isUrgent && styles.urgencyCardActive]}>
         <View style={styles.urgencyTopRow}>
           <View style={styles.urgencyLeftCol}>
-            <View style={[styles.urgencyIconBubble, isUrgent && styles.urgencyIconBubbleActive]}>
+            <View
+              style={[
+                styles.urgencyIconBubble,
+                isUrgent && styles.urgencyIconBubbleActive,
+              ]}
+            >
               <VectorIcon
                 name="location"
                 size={18}
@@ -246,13 +300,20 @@ export const ShoppingListScreen: React.FC = () => {
             </View>
             <View style={styles.urgencyTextCol}>
               <View style={styles.urgencyTitleRow}>
-                <Text style={[styles.urgencyTitle, isUrgent && styles.urgencyTitleActive]}>
+                <Text
+                  style={[
+                    styles.urgencyTitle,
+                    isUrgent && styles.urgencyTitleActive,
+                  ]}
+                >
                   {isUrgent ? 'COMPRA URGENTE ACTIVA' : 'Modo Compra Urgente'}
                 </Text>
                 {isUrgent && (
                   <View style={styles.urgencySourceBadge}>
                     <Text style={styles.urgencySourceText}>
-                      {urgentModeSource === 'AUTO_LOW_STOCK' ? 'Stock crítico' : 'Manual'}
+                      {urgentModeSource === 'AUTO_LOW_STOCK'
+                        ? 'Stock crítico'
+                        : 'Manual'}
                     </Text>
                   </View>
                 )}
@@ -266,11 +327,19 @@ export const ShoppingListScreen: React.FC = () => {
           </View>
 
           <TouchableOpacity
-            style={[styles.urgencyToggleBtn, isUrgent && styles.urgencyToggleBtnActive]}
+            style={[
+              styles.urgencyToggleBtn,
+              isUrgent && styles.urgencyToggleBtnActive,
+            ]}
             onPress={handleToggleUrgency}
             activeOpacity={0.8}
           >
-            <Text style={[styles.urgencyToggleText, isUrgent && styles.urgencyToggleTextActive]}>
+            <Text
+              style={[
+                styles.urgencyToggleText,
+                isUrgent && styles.urgencyToggleTextActive,
+              ]}
+            >
               {isUrgent ? 'Desactivar' : 'Activar'}
             </Text>
           </TouchableOpacity>
@@ -304,10 +373,7 @@ export const ShoppingListScreen: React.FC = () => {
           onSubmitEditing={() => handleAddItem()}
         />
 
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={() => handleAddItem()}
-        >
+        <TouchableOpacity style={styles.addBtn} onPress={() => handleAddItem()}>
           <Text style={styles.addBtnText}>+</Text>
         </TouchableOpacity>
       </View>
@@ -319,7 +385,7 @@ export const ShoppingListScreen: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterChipsScroll}
         >
-          {FILTER_CHIPS.map((chip) => {
+          {FILTER_CHIPS.map(chip => {
             const isSelected = selectedFilter === chip;
             return (
               <TouchableOpacity
@@ -346,17 +412,22 @@ export const ShoppingListScreen: React.FC = () => {
       </View>
 
       <ScrollView
+        {...keyboardScrollProps}
         style={styles.scrollContent}
         contentContainerStyle={styles.scrollInner}
         showsVerticalScrollIndicator={false}
       >
         {/* Ítems pendientes */}
-        <Text style={styles.groupHeader}>POR COMPRAR ({activeItems.length})</Text>
-        {activeItems.map((item) => (
+        <Text style={styles.groupHeader}>
+          POR COMPRAR ({activeItems.length})
+        </Text>
+        {activeItems.map(item => (
           <TouchableOpacity
             key={item.id}
             style={styles.itemRow}
-            onPress={() => ShoppingListSync.toggle(dispatch, activeHouse.id, item)}
+            onPress={() =>
+              ShoppingListSync.toggle(dispatch, activeHouse.id, item)
+            }
             activeOpacity={0.7}
           >
             <View style={styles.itemLeft}>
@@ -366,13 +437,16 @@ export const ShoppingListScreen: React.FC = () => {
               <View>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemMeta}>
-                  {item.quantity} {item.unit} • Vía {item.source} • Por {item.addedByUserId}
+                  {item.quantity} {item.unit} • Vía {item.source} • Por{' '}
+                  {item.addedByUserId}
                 </Text>
               </View>
             </View>
 
             <TouchableOpacity
-              onPress={() => ShoppingListSync.remove(dispatch, activeHouse.id, item)}
+              onPress={() =>
+                ShoppingListSync.remove(dispatch, activeHouse.id, item)
+              }
               style={styles.deleteBtn}
             >
               <Text style={styles.deleteBtnText}>✕</Text>
@@ -386,11 +460,13 @@ export const ShoppingListScreen: React.FC = () => {
             <Text style={[styles.groupHeader, { marginTop: 24 }]}>
               COMPRADOS ({completedItems.length})
             </Text>
-            {completedItems.map((item) => (
+            {completedItems.map(item => (
               <TouchableOpacity
                 key={item.id}
                 style={[styles.itemRow, styles.itemRowCompleted]}
-                onPress={() => ShoppingListSync.toggle(dispatch, activeHouse.id, item)}
+                onPress={() =>
+                  ShoppingListSync.toggle(dispatch, activeHouse.id, item)
+                }
                 activeOpacity={0.7}
               >
                 <View style={styles.itemLeft}>
@@ -403,7 +479,9 @@ export const ShoppingListScreen: React.FC = () => {
                 </View>
 
                 <TouchableOpacity
-                  onPress={() => ShoppingListSync.remove(dispatch, activeHouse.id, item)}
+                  onPress={() =>
+                    ShoppingListSync.remove(dispatch, activeHouse.id, item)
+                  }
                   style={styles.deleteBtn}
                 >
                   <Text style={styles.deleteBtnText}>✕</Text>
@@ -811,4 +889,3 @@ const styles = StyleSheet.create({
     color: Colors.primaryGreen,
   },
 });
-

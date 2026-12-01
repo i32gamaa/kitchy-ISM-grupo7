@@ -38,6 +38,7 @@ export const PantryFilterChips: React.FC<{
           const isSelected = selected === chip;
           return (
             <TouchableOpacity
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               key={chip}
               style={[styles.filterChip, isSelected && styles.filterChipActive]}
               onPress={() => {

@@ -19,6 +19,7 @@ export const ChatInputBar: React.FC<{
   return (
     <View style={styles.inputBar}>
       <TouchableOpacity
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={styles.attachButton}
         onPress={() => onToggleMenu()}
         activeOpacity={0.7}
@@ -38,6 +39,7 @@ export const ChatInputBar: React.FC<{
       />
 
       <TouchableOpacity
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={[styles.sendButton, !value.trim() && styles.sendButtonDisabled]}
         onPress={onSend}
         disabled={!value.trim()}

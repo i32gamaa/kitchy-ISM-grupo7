@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useMemo } from 'react';
+import React, { useRef, useEffect, useState, useMemo, useContext } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   LayoutChangeEvent,
   Keyboard,
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Colors, Typography } from '../theme';
 import { RootTab } from '../types';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -18,7 +19,7 @@ const BUBBLE_WIDTH = 58;
 
 /**
  * BottomNavigation - Isla Flotante con Animación de Burbuja iOS Dynamic Island.
- * 
+ *
  * Principios Arquitectónicos:
  * 1. UI/UX Architect: Isla flotante (#1C1C1E) despegada de bordes con borderRadius: 30 y borde glassmorphism.
  * 2. Burbuja Líquida Estilo iOS: Indicador animado mediante físicas elásticas (Spring Physics)
@@ -27,16 +28,26 @@ const BUBBLE_WIDTH = 58;
  */
 export const BottomNavigation: React.FC = () => {
   const dispatch = useAppDispatch();
-  const currentTab = useAppSelector((state) => state.hardware.currentTab);
+  // Margen inferior seguro (barra de gestos del sistema): nunca menos de 16dp
+  // Contexto con valor por defecto (en vez de useSafeAreaInsets, que lanza error fuera de un SafeAreaProvider)
+  const insets = useContext(SafeAreaInsetsContext) ?? {
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  };
+  const currentTab = useAppSelector(state => state.hardware.currentTab);
   const shoppingItemsCount = useAppSelector(
-    (state) => state.shoppingList.items.filter((i) => !i.isChecked).length
+    state => state.shoppingList.items.filter(i => !i.isChecked).length,
   );
-  const messages = useAppSelector((state) => state.houseSocial.messages);
-  const lastReadTimestamps = useAppSelector((state) => state.houseSocial.lastReadTimestamps);
-  const userId = useAppSelector((state) => state.auth.userId);
+  const messages = useAppSelector(state => state.houseSocial.messages);
+  const lastReadTimestamps = useAppSelector(
+    state => state.houseSocial.lastReadTimestamps,
+  );
+  const userId = useAppSelector(state => state.auth.userId);
 
   const unreadMessagesCount = useMemo(() => {
-    return messages.filter((m) => {
+    return messages.filter(m => {
       if (m.senderId === userId) return false;
       const lastRead = lastReadTimestamps[m.houseId];
       if (!lastRead) return true;
@@ -59,11 +70,11 @@ export const BottomNavigation: React.FC = () => {
   useEffect(() => {
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setIsKeyboardVisible(true)
+      () => setIsKeyboardVisible(true),
     );
     const hideSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setIsKeyboardVisible(false)
+      () => setIsKeyboardVisible(false),
     );
     return () => {
       showSub.remove();
@@ -74,7 +85,7 @@ export const BottomNavigation: React.FC = () => {
   // Registrar la posición en pantalla de cada pestaña
   const handleTabLayout = (tab: RootTab, event: LayoutChangeEvent) => {
     const { x, width } = event.nativeEvent.layout;
-    setTabPositions((prev) => ({
+    setTabPositions(prev => ({
       ...prev,
       [tab]: { x, width },
     }));
@@ -137,7 +148,14 @@ export const BottomNavigation: React.FC = () => {
         useNativeDriver: true,
       }).start();
     }
-  }, [currentTab, tabPositions, bubbleAnimX, bubbleScaleX, bubbleScaleY, bubbleOpacity]);
+  }, [
+    currentTab,
+    tabPositions,
+    bubbleAnimX,
+    bubbleScaleX,
+    bubbleScaleY,
+    bubbleOpacity,
+  ]);
 
   const handleTabPress = (tab: RootTab) => {
     dispatch(setCurrentTab(tab));
@@ -162,7 +180,13 @@ export const BottomNavigation: React.FC = () => {
   }
 
   return (
-    <View style={styles.floatingWrapper} pointerEvents="box-none">
+    <View
+      style={[
+        styles.floatingWrapper,
+        { bottom: Math.max(insets.bottom, 16) + 4 },
+      ]}
+      pointerEvents="box-none"
+    >
       {/* 1. Cuerpo de la Isla Flotante (Píldora Flotante #1C1C1E) */}
       <View style={styles.islandBar}>
         {/* Burbuja Flotante Elástica (Dynamic Island Effect) */}
@@ -184,14 +208,24 @@ export const BottomNavigation: React.FC = () => {
         {/* Pestaña: Inicio */}
         <TouchableOpacity
           style={styles.tabButton}
-          onLayout={(e) => handleTabLayout('home', e)}
+          onLayout={e => handleTabLayout('home', e)}
           onPress={() => handleTabPress('home')}
           activeOpacity={0.7}
         >
-          <Text style={[styles.iconText, currentTab === 'home' && styles.iconActive]}>
+          <Text
+            style={[
+              styles.iconText,
+              currentTab === 'home' && styles.iconActive,
+            ]}
+          >
             ⌂
           </Text>
-          <Text style={[styles.tabLabel, currentTab === 'home' && styles.labelActive]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              currentTab === 'home' && styles.labelActive,
+            ]}
+          >
             Inicio
           </Text>
         </TouchableOpacity>
@@ -199,12 +233,17 @@ export const BottomNavigation: React.FC = () => {
         {/* Pestaña: Lista de la compra con Badge de pendientes */}
         <TouchableOpacity
           style={styles.tabButton}
-          onLayout={(e) => handleTabLayout('list', e)}
+          onLayout={e => handleTabLayout('list', e)}
           onPress={() => handleTabPress('list')}
           activeOpacity={0.7}
         >
           <View>
-            <Text style={[styles.iconText, currentTab === 'list' && styles.iconActive]}>
+            <Text
+              style={[
+                styles.iconText,
+                currentTab === 'list' && styles.iconActive,
+              ]}
+            >
               ≡
             </Text>
             {shoppingItemsCount > 0 && (
@@ -213,7 +252,12 @@ export const BottomNavigation: React.FC = () => {
               </View>
             )}
           </View>
-          <Text style={[styles.tabLabel, currentTab === 'list' && styles.labelActive]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              currentTab === 'list' && styles.labelActive,
+            ]}
+          >
             Lista
           </Text>
         </TouchableOpacity>
@@ -224,14 +268,24 @@ export const BottomNavigation: React.FC = () => {
         {/* Pestaña: Cocinar (Modo Cocina / Recetas Delta) */}
         <TouchableOpacity
           style={styles.tabButton}
-          onLayout={(e) => handleTabLayout('cook', e)}
+          onLayout={e => handleTabLayout('cook', e)}
           onPress={() => handleTabPress('cook')}
           activeOpacity={0.7}
         >
-          <Text style={[styles.iconText, currentTab === 'cook' && styles.iconActive]}>
+          <Text
+            style={[
+              styles.iconText,
+              currentTab === 'cook' && styles.iconActive,
+            ]}
+          >
             ♨
           </Text>
-          <Text style={[styles.tabLabel, currentTab === 'cook' && styles.labelActive]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              currentTab === 'cook' && styles.labelActive,
+            ]}
+          >
             Cocinar
           </Text>
         </TouchableOpacity>
@@ -239,12 +293,17 @@ export const BottomNavigation: React.FC = () => {
         {/* Pestaña: Hogares (Arquitectura Multihogar) */}
         <TouchableOpacity
           style={styles.tabButton}
-          onLayout={(e) => handleTabLayout('houses', e)}
+          onLayout={e => handleTabLayout('houses', e)}
           onPress={() => handleTabPress('houses')}
           activeOpacity={0.7}
         >
           <View>
-            <Text style={[styles.iconText, currentTab === 'houses' && styles.iconActive]}>
+            <Text
+              style={[
+                styles.iconText,
+                currentTab === 'houses' && styles.iconActive,
+              ]}
+            >
               ⊞
             </Text>
             {unreadMessagesCount > 0 && (
@@ -255,7 +314,12 @@ export const BottomNavigation: React.FC = () => {
               </View>
             )}
           </View>
-          <Text style={[styles.tabLabel, currentTab === 'houses' && styles.labelActive]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              currentTab === 'houses' && styles.labelActive,
+            ]}
+          >
             Hogares
           </Text>
         </TouchableOpacity>
@@ -290,8 +354,8 @@ export const BottomNavigation: React.FC = () => {
 const styles = StyleSheet.create({
   floatingWrapper: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 26 : 20,
     width: '90%',
+    maxWidth: 640, // tablet: la isla no se estira de punta a punta
     alignSelf: 'center',
     alignItems: 'center',
     zIndex: 9999,

@@ -7,6 +7,10 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
+import {
+  KeyboardSafeView,
+  keyboardScrollProps,
+} from '../../components/KeyboardSafeView';
 import { Colors } from '../../theme';
 import { useState } from 'react';
 import { DetectedProduct } from '../../types';
@@ -59,7 +63,7 @@ export const ManualEntryModal: React.FC<{
       animationType="fade"
       onRequestClose={() => onClose()}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardSafeView style={styles.modalOverlay}>
         <View style={styles.manualModalCard}>
           <Text style={styles.manualModalTitle}>
             Introducir Alimento a Mano
@@ -128,7 +132,7 @@ export const ManualEntryModal: React.FC<{
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardSafeView>
     </Modal>
   );
 };
@@ -143,6 +147,8 @@ const styles = StyleSheet.create({
   },
   manualModalCard: {
     width: '100%',
+    maxWidth: 560,
+    maxHeight: '88%',
     backgroundColor: '#1C1C1E',
     borderRadius: 20,
     padding: 20,

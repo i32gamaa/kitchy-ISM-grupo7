@@ -179,6 +179,7 @@ export const VoiceBar: React.FC<{
         testID="voice-quick-chips-scroll"
       >
         <TouchableOpacity
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.voiceChip}
           onPress={() => onCommand('pasa al siguiente paso')}
           activeOpacity={0.7}
@@ -194,6 +195,7 @@ export const VoiceBar: React.FC<{
         </TouchableOpacity>
 
         <TouchableOpacity
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.voiceChip}
           onPress={() => onCommand('paso anterior')}
           activeOpacity={0.7}
@@ -205,6 +207,7 @@ export const VoiceBar: React.FC<{
         </TouchableOpacity>
 
         <TouchableOpacity
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.voiceChip}
           onPress={() =>
             onCommand(
@@ -223,6 +226,7 @@ export const VoiceBar: React.FC<{
         </TouchableOpacity>
 
         <TouchableOpacity
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.voiceChip}
           onPress={() => onCommand('repite el paso')}
           activeOpacity={0.7}
@@ -234,6 +238,7 @@ export const VoiceBar: React.FC<{
         </TouchableOpacity>
 
         <TouchableOpacity
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.voiceChip}
           onPress={() =>
             onCommand(

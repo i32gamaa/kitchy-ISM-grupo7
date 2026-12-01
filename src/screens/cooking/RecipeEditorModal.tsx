@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  KeyboardSafeView,
+  keyboardScrollProps,
+} from '../../components/KeyboardSafeView';
 import { Typography } from '../../theme';
 import {
   View,
@@ -23,7 +27,7 @@ export const RecipeEditorModal: React.FC<{ editor: RecipeEditor }> = ({
       animationType="slide"
       onRequestClose={() => editor.close()}
     >
-      <View style={shared.modalBackdrop}>
+      <KeyboardSafeView style={shared.modalBackdrop}>
         <View style={shared.modalCard}>
           <View style={shared.modalHeader}>
             <Text style={shared.modalHeaderTitle}>
@@ -38,6 +42,7 @@ export const RecipeEditorModal: React.FC<{ editor: RecipeEditor }> = ({
           </View>
 
           <ScrollView
+            {...keyboardScrollProps}
             style={shared.modalBody}
             showsVerticalScrollIndicator={false}
           >
@@ -184,7 +189,7 @@ export const RecipeEditorModal: React.FC<{ editor: RecipeEditor }> = ({
             <View style={{ height: 40 }} />
           </ScrollView>
         </View>
-      </View>
+      </KeyboardSafeView>
     </Modal>
   );
 };

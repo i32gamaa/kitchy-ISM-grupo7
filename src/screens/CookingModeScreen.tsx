@@ -23,6 +23,7 @@ import { RecipeService } from '../services/recipeService';
 import { SocialCollaborationService } from '../services/socialCollaborationService';
 import { HapticFeedback } from '../services/haptics';
 import { formatPantryQuantity } from '../utils/quantityFormatter';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { CookingHeader } from './cooking/CookingHeader';
 import { RecipeCard } from './cooking/RecipeCard';
 import { RecipeEditorModal } from './cooking/RecipeEditorModal';
@@ -43,6 +44,7 @@ import { useRecipeEditor } from './cooking/useRecipeEditor';
  */
 export const CookingModeScreen: React.FC = () => {
   const dispatch = useAppDispatch();
+  const { columns, horizontalMargin } = useBreakpoint();
   const recipesState = useAppSelector(state => state.recipes);
   const inventoryItems = useAppSelector(state => state.inventory.items);
   const auth = useAppSelector(state => state.auth);
@@ -307,7 +309,10 @@ export const CookingModeScreen: React.FC = () => {
       {/* Lista de tarjetas de recetas */}
       <ScrollView
         style={styles.recipesList}
-        contentContainerStyle={styles.recipesListContent}
+        contentContainerStyle={[
+          styles.recipesListContent,
+          { paddingHorizontal: horizontalMargin },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {filteredRecipes.length === 0 ? (
@@ -322,19 +327,33 @@ export const CookingModeScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          filteredRecipes.map((recipe, rIdx) => (
-            <RecipeCard
-              key={`recipe-card-${recipe.id}-${rIdx}`}
-              recipe={recipe}
-              targetPersons={targetPersons}
-              onOpenDetail={r => setSelectedDetailRecipe(r)}
-              onToggleFavorite={handleToggleFavorite}
-              onEdit={editor.openEdit}
-              onShare={handleShareToChat}
-              onCheckStock={handleCheckStock}
-              onStartHandsFree={handleStartHandsFree}
-            />
-          ))
+          // Cuadrícula adaptativa: 1 columna en móvil vertical, 2 en tablet vertical / móvil horizontal y 2-3 en tablet
+          // horizontal (Xiaomi Pad). La `key` depende de las columnas para que React recalcule el reparto al girar.
+          <View key={`recipes-grid-${columns}`} style={styles.recipesGrid}>
+            {filteredRecipes.map((recipe, rIdx) => (
+              <View
+                key={`recipe-card-${recipe.id}-${rIdx}`}
+                style={[
+                  styles.recipeGridCell,
+                  {
+                    flexBasis:
+                      columns === 1 ? '100%' : columns === 2 ? '48%' : '31.5%',
+                  },
+                ]}
+              >
+                <RecipeCard
+                  recipe={recipe}
+                  targetPersons={targetPersons}
+                  onOpenDetail={r => setSelectedDetailRecipe(r)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onEdit={editor.openEdit}
+                  onShare={handleShareToChat}
+                  onCheckStock={handleCheckStock}
+                  onStartHandsFree={handleStartHandsFree}
+                />
+              </View>
+            ))}
+          </View>
         )}
 
         <View style={{ height: 100 }} />
@@ -396,6 +415,16 @@ const styles = StyleSheet.create({
   },
   recipesList: {
     flex: 1,
+  },
+  recipesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: 16,
+  },
+  recipeGridCell: {
+    flexGrow: 1,
+    minWidth: 0,
   },
   recipesListContent: {
     paddingHorizontal: 20,

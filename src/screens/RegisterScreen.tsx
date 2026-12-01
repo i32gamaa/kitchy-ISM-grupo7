@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ImageBackground,
   Image,
-  Dimensions,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -24,8 +23,6 @@ interface RegisterScreenProps {
   onNavigateToLogin: () => void;
   onRegisterSuccess: () => void;
 }
-
-const { width, height } = Dimensions.get('window');
 
 const DARK_KITCHEN_BG =
   'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200';
