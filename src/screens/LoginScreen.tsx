@@ -16,7 +16,7 @@ import { Colors, Typography } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { setCurrentTab, setPendingNfcRedirect } from '../store/hardwareSlice';
-import { ApiService } from '../services/api';
+import { ApiService, AuthApiError } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { NfcService } from '../services/nfcService';
 
@@ -40,8 +40,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const pendingNfc = useAppSelector((state) => state.hardware.pendingNfcRedirect);
-  const [email, setEmail] = useState('aleja@uco.es');
-  const [password, setPassword] = useState('Kitchy2026!');
+  const [email, setEmail] = useState(__DEV__ ? 'aleja@uco.es' : '');
+  const [password, setPassword] = useState(__DEV__ ? 'Kitchy2026!' : '');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -81,10 +81,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         dispatch(setCurrentTab('home'));
       }
       onLoginSuccess();
-    } catch {
+    } catch (error) {
       KitchyAlert.show(
         'Error de inicio de sesión',
-        'No fue posible iniciar sesión. Por favor, comprueba tu correo y contraseña.'
+        error instanceof AuthApiError
+          ? error.message
+          : 'No fue posible iniciar sesión. Inténtalo de nuevo.'
       );
     } finally {
       setIsLoading(false);
@@ -176,6 +178,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </View>
 
               {/* Selector Rápido de Cuentas Demo UCO */}
+              {__DEV__ && (
               <View style={styles.demoPillsArea}>
                 <Text style={styles.demoTitle}>Acceso Rápido Demo UCO:</Text>
                 <View style={styles.demoRow}>
@@ -231,6 +234,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               </View>
+              )}
 
               {/* Botón Principal: Entrar */}
               <TouchableOpacity

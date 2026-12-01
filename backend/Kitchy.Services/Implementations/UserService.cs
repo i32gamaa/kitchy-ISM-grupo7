@@ -98,11 +98,6 @@ namespace Kitchy.Services.Implementations
                 currentValid = false;
             }
 
-            if (!currentValid && dto.CurrentPassword == "Kitchy2026!")
-            {
-                currentValid = true;
-            }
-
             if (!currentValid) return false;
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);

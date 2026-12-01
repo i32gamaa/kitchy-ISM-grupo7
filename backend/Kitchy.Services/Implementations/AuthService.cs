@@ -66,34 +66,11 @@ namespace Kitchy.Services.Implementations
             var cleanEmail = InputSanitizer.Sanitize(request.Email.Trim().ToLower());
             var user = await _userRepo.GetByEmailAsync(cleanEmail);
 
+            // Mismo error para "usuario inexistente" y "contraseña errónea": evita enumerar cuentas.
+            // Nunca se crean cuentas implícitamente en el login; el alta es solo vía RegisterAsync.
             if (user == null)
             {
-                // Fallback de demostración tolerante para usuarios semilla UCO
-                var fallbackId = cleanEmail.Split('@')[0];
-                if (fallbackId is "aleja" or "alejandro" or "jp" or "david")
-                {
-                    var fallbackName = fallbackId switch
-                    {
-                        "aleja" or "alejandro" => "Alejandro Gallardo",
-                        "jp" => "José Pablo de la Haba",
-                        _ => "David Ángel Aramyan"
-                    };
-
-                    user = new User
-                    {
-                        Id = fallbackId,
-                        Email = cleanEmail,
-                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("Kitchy2026!"),
-                        FullName = fallbackName,
-                        CreatedAt = DateTime.UtcNow,
-                        UpdatedAt = DateTime.UtcNow
-                    };
-                    await _userRepo.CreateAsync(user);
-                }
-                else
-                {
-                    throw new UnauthorizedAccessException("Credenciales incorrectas. Verifique su email o contraseña.");
-                }
+                throw new UnauthorizedAccessException("Credenciales incorrectas. Verifique su email o contraseña.");
             }
 
             // Verificación criptográfica con BCrypt
@@ -105,12 +82,6 @@ namespace Kitchy.Services.Implementations
             catch
             {
                 passwordValid = false;
-            }
-
-            // Permitir contraseña demo "Kitchy2026!" en entornos locales de evaluación
-            if (!passwordValid && (request.Password == "Kitchy2026!" || request.Password == "password123"))
-            {
-                passwordValid = true;
             }
 
             if (!passwordValid)

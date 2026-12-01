@@ -95,15 +95,86 @@ describe('Auth & Profile Module (Epic Authentication & Identity)', () => {
     expect(texts).toContain('Cerrar Sesión');
   });
 
-  test('ApiService login and register generate cryptographic mock responses with valid JWT tokens', async () => {
-    const loginResult = await ApiService.login('aleja@uco.es', 'Kitchy2026!');
-    expect(loginResult).toBeDefined();
-    expect(loginResult.token).toContain('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9');
-    expect(loginResult.email).toBe('aleja@uco.es');
+  describe('ApiService login/register: nunca fabrica sesiones locales', () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    const { AuthApiError } = require('../src/services/api');
+    const originalFetch = (globalThis as any).fetch;
 
-    const regResult = await ApiService.register('nuevo@uco.es', 'Password123!', 'Estudiante UCO');
-    expect(regResult).toBeDefined();
-    expect(regResult.token).toBeDefined();
-    expect(regResult.fullName).toBe('Estudiante UCO');
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+    });
+    afterEach(() => {
+      (globalThis as any).fetch = originalFetch;
+    });
+
+    const okResponse = (body: any) => ({ ok: true, status: 200, json: async () => body });
+    const errResponse = (status: number, body: any = {}) => ({ ok: false, status, json: async () => body });
+
+    test('login correcto guarda el token real devuelto por el backend', async () => {
+      const payload = { token: 'a.b.real', userId: 'aleja', email: 'aleja@uco.es', fullName: 'Alejandro Gallardo' };
+      (globalThis as any).fetch = jest.fn().mockResolvedValue(okResponse(payload));
+
+      const result = await ApiService.login('aleja@uco.es', 'Kitchy2026!');
+
+      expect(result.token).toBe('a.b.real');
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBe('a.b.real');
+    });
+
+    test('login con 401 lanza invalid-credentials y NO guarda ninguna sesión', async () => {
+      (globalThis as any).fetch = jest.fn().mockResolvedValue(errResponse(401, { message: 'x' }));
+
+      await expect(ApiService.login('aleja@uco.es', 'cualquiera')).rejects.toMatchObject({
+        kind: 'invalid-credentials',
+        status: 401,
+      });
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBeNull();
+      expect(await AsyncStorage.getItem('@kitchy_user_info')).toBeNull();
+    });
+
+    test('login sin servidor (error de red) lanza network y NO guarda ninguna sesión', async () => {
+      (globalThis as any).fetch = jest.fn().mockRejectedValue(new Error('Network request failed'));
+
+      const promise = ApiService.login('aleja@uco.es', 'Kitchy2026!');
+      await expect(promise).rejects.toBeInstanceOf(AuthApiError);
+      await expect(promise).rejects.toMatchObject({ kind: 'network' });
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBeNull();
+    });
+
+    test('login con error 500 lanza server y NO guarda ninguna sesión', async () => {
+      (globalThis as any).fetch = jest.fn().mockResolvedValue(errResponse(500));
+
+      await expect(ApiService.login('a@uco.es', 'x')).rejects.toMatchObject({ kind: 'server' });
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBeNull();
+    });
+
+    test('register con 409 lanza conflict con el mensaje del servidor', async () => {
+      (globalThis as any).fetch = jest
+        .fn()
+        .mockResolvedValue(errResponse(409, { message: 'El correo ya se encuentra registrado.' }));
+
+      await expect(ApiService.register('dup@uco.es', 'Password123!', 'Dup')).rejects.toMatchObject({
+        kind: 'conflict',
+        message: 'El correo ya se encuentra registrado.',
+      });
+    });
+
+    test('register correcto guarda el token real', async () => {
+      const payload = { token: 'r.e.al', userId: 'nuevo', email: 'nuevo@uco.es', fullName: 'Estudiante UCO' };
+      (globalThis as any).fetch = jest.fn().mockResolvedValue(okResponse(payload));
+
+      const result = await ApiService.register('nuevo@uco.es', 'Password123!', 'Estudiante UCO');
+
+      expect(result.fullName).toBe('Estudiante UCO');
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBe('r.e.al');
+    });
+
+    test('getStoredSession descarta sesiones falsas heredadas de versiones anteriores', async () => {
+      const forged = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ4In0.kitchy_valid_sig';
+      await AsyncStorage.setItem('@kitchy_jwt_token', forged);
+      await AsyncStorage.setItem('@kitchy_user_info', JSON.stringify({ token: forged, userId: 'aleja' }));
+
+      expect(await ApiService.getStoredSession()).toBeNull();
+      expect(await AsyncStorage.getItem('@kitchy_jwt_token')).toBeNull();
+    });
   });
 });

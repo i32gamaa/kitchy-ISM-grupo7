@@ -11,6 +11,22 @@ export const HOUSES_CACHE_KEY = '@kitchy_houses_cache';
 export const ACTIVE_HOUSE_KEY = '@kitchy_active_house_id';
 export const INVENTORY_CACHE_KEY = '@kitchy_inventory_cache';
 
+// Margen realista para redes móviles; un timeout corto provocaba falsos fallos de login.
+const AUTH_TIMEOUT_MS = 8000;
+
+export type AuthErrorKind = 'network' | 'invalid-credentials' | 'conflict' | 'invalid-request' | 'server';
+
+export class AuthApiError extends Error {
+  kind: AuthErrorKind;
+  status?: number;
+  constructor(kind: AuthErrorKind, message: string, status?: number) {
+    super(message);
+    this.name = 'AuthApiError';
+    this.kind = kind;
+    this.status = status;
+  }
+}
+
 export interface AuthApiResponse {
   token: string;
   userId: string;
@@ -158,51 +174,62 @@ export class ApiService {
     return null;
   }
 
-  static async login(email: string, password: string): Promise<AuthApiResponse> {
+  /**
+   * Autenticación contra el backend. Nunca se fabrica una sesión local: si el servidor rechaza las
+   * credenciales o no está disponible se lanza un AuthApiError y el usuario permanece sin sesión.
+   * (El modo offline solo aplica a sesiones ya válidas, ver getStoredSession.)
+   */
+  private static async authRequest(
+    path: '/api/auth/login' | '/api/auth/register',
+    body: Record<string, string>
+  ): Promise<AuthApiResponse> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 650);
+    const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
 
+    let response: Response;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      response = await fetch(`${API_BASE_URL}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data: AuthApiResponse = await response.json();
-        await AsyncStorage.setItem(AUTH_TOKEN_KEY, data.token);
-        await AsyncStorage.setItem(USER_INFO_KEY, JSON.stringify(data));
-        return data;
-      }
     } catch {
+      throw new AuthApiError(
+        'network',
+        'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.'
+      );
+    } finally {
       clearTimeout(timeoutId);
-      // Fallback tolerante si el backend está desconectado o en red física distinta
     }
 
-    const cleanId = email.split('@')[0] || 'aleja';
-    const fullName =
-      cleanId === 'aleja' || cleanId === 'alejandro'
-        ? 'Alejandro Gallardo'
-        : cleanId === 'jp'
-        ? 'José Pablo'
-        : cleanId === 'david'
-        ? 'David'
-        : 'Pepe Flores';
+    if (!response.ok) {
+      let serverMessage = '';
+      try {
+        serverMessage = (await response.json())?.message ?? '';
+      } catch {
+        // Respuesta sin cuerpo JSON
+      }
+      if (response.status === 401) {
+        throw new AuthApiError('invalid-credentials', 'Correo o contraseña incorrectos.', 401);
+      }
+      if (response.status === 409) {
+        throw new AuthApiError('conflict', serverMessage || 'Ese correo ya está registrado.', 409);
+      }
+      if (response.status >= 400 && response.status < 500) {
+        throw new AuthApiError('invalid-request', serverMessage || 'Datos no válidos.', response.status);
+      }
+      throw new AuthApiError('server', 'El servidor no pudo procesar la solicitud. Inténtalo más tarde.', response.status);
+    }
 
-    const fallbackResponse: AuthApiResponse = {
-      token: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIke2NsZWFuSWR9IiwiZW1haWwiOiIke2VtYWlsfSIsIm5hbWUiOiIke2Z1bGxOYW1lfSIsImV4cCI6MTk4NzIxOTIwMH0.kitchy_valid_sig`,
-      userId: cleanId,
-      email,
-      fullName,
-      defaultHouseId: 'a0000000-0000-0000-0000-000000000001',
-    };
+    const data: AuthApiResponse = await response.json();
+    await AsyncStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    await AsyncStorage.setItem(USER_INFO_KEY, JSON.stringify(data));
+    return data;
+  }
 
-    await AsyncStorage.setItem(AUTH_TOKEN_KEY, fallbackResponse.token);
-    await AsyncStorage.setItem(USER_INFO_KEY, JSON.stringify(fallbackResponse));
-    return fallbackResponse;
+  static async login(email: string, password: string): Promise<AuthApiResponse> {
+    return this.authRequest('/api/auth/login', { email, password });
   }
 
   static async register(
@@ -210,41 +237,7 @@ export class ApiService {
     password: string,
     fullName: string
   ): Promise<AuthApiResponse> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 650);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, fullName }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data: AuthApiResponse = await response.json();
-        await AsyncStorage.setItem(AUTH_TOKEN_KEY, data.token);
-        await AsyncStorage.setItem(USER_INFO_KEY, JSON.stringify(data));
-        return data;
-      }
-    } catch {
-      clearTimeout(timeoutId);
-      // Fallback tolerante si el backend está en proceso de arranque
-    }
-
-    const cleanId = email.split('@')[0] || `user_${Date.now()}`;
-    const fallbackResponse: AuthApiResponse = {
-      token: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIke2NsZWFuSWR9IiwiZW1haWwiOiIke2VtYWlsfSIsIm5hbWUiOiIke2Z1bGxOYW1lfSIsImV4cCI6MTk4NzIxOTIwMH0.kitchy_valid_sig`,
-      userId: cleanId,
-      email,
-      fullName,
-      defaultHouseId: 'a0000000-0000-0000-0000-000000000001',
-    };
-
-    await AsyncStorage.setItem(AUTH_TOKEN_KEY, fallbackResponse.token);
-    await AsyncStorage.setItem(USER_INFO_KEY, JSON.stringify(fallbackResponse));
-    return fallbackResponse;
+    return this.authRequest('/api/auth/register', { email, password, fullName });
   }
 
   static async logout(): Promise<void> {
@@ -258,6 +251,11 @@ export class ApiService {
       if (!token) return null;
 
       const parts = token.split('.');
+      // Sesiones falsas generadas por versiones anteriores (login offline fabricado): se descartan.
+      if (parts.length === 3 && parts[2] === 'kitchy_valid_sig') {
+        await this.logout();
+        return null;
+      }
       if (parts.length === 3) {
         try {
           const base64Url = parts[1];

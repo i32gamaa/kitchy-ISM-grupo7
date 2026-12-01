@@ -16,7 +16,7 @@ import {
 import { Colors, Typography } from '../theme';
 import { useAppDispatch } from '../store';
 import { setCredentials } from '../store/authSlice';
-import { ApiService } from '../services/api';
+import { ApiService, AuthApiError } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
 
 interface RegisterScreenProps {
@@ -90,10 +90,12 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         `Bienvenido a Kitchy, ${response.fullName}. Tu cuenta está lista para usarse.`
       );
       onRegisterSuccess();
-    } catch {
+    } catch (error) {
       KitchyAlert.show(
         'Error en el registro',
-        'No fue posible completar el registro. Por favor, comprueba tus datos o inténtalo de nuevo.'
+        error instanceof AuthApiError
+          ? error.message
+          : 'No fue posible completar el registro. Inténtalo de nuevo.'
       );
     } finally {
       setIsLoading(false);

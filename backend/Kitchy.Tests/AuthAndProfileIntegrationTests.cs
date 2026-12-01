@@ -229,6 +229,46 @@ namespace Kitchy.Tests
             Assert.NotNull(loginOk.Token);
         }
 
+        [Theory]
+        [InlineData("Kitchy2026!")]
+        [InlineData("password123")]
+        public async Task Authenticate_LegacyMasterPassword_IsRejectedForExistingUser(string legacyPassword)
+        {
+            var (_, authService, _) = CreateTestContext();
+            await authService.RegisterAsync(new RegisterRequest("victima@uco.es", "ClaveRealDeVictima9!", "Victima"));
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                authService.AuthenticateAsync(new LoginRequest("victima@uco.es", legacyPassword)));
+        }
+
+        [Theory]
+        [InlineData("aleja@otrodominio.com")]
+        [InlineData("jp@uco.es")]
+        [InlineData("david@uco.es")]
+        public async Task Authenticate_UnknownUser_NeverCreatesAccountImplicitly(string email)
+        {
+            var (context, authService, _) = CreateTestContext();
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                authService.AuthenticateAsync(new LoginRequest(email, "Kitchy2026!")));
+
+            Assert.False(await context.Users.AnyAsync(u => u.Email == email));
+        }
+
+        [Fact]
+        public async Task ChangePassword_LegacyMasterPassword_IsNotAcceptedAsCurrent()
+        {
+            var (_, authService, userService) = CreateTestContext();
+            var reg = await authService.RegisterAsync(new RegisterRequest("cambio@uco.es", "ClaveOriginal123!", "Usuario Cambio"));
+
+            var result = await userService.ChangePasswordAsync(reg.UserId, new ChangePasswordDto("Kitchy2026!", "NuevaClave456!"));
+
+            Assert.False(result);
+            // La contraseña original sigue siendo la válida.
+            var login = await authService.AuthenticateAsync(new LoginRequest("cambio@uco.es", "ClaveOriginal123!"));
+            Assert.NotNull(login.Token);
+        }
+
         [Fact]
         public void ResolveSigningKey_MissingKey_FailsFast()
         {
