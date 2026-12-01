@@ -172,6 +172,32 @@ jest.mock('react-native-tts', () => ({
   },
 }));
 
+// Mock ubicación y notificaciones nativas del radar
+jest.mock('@react-native-community/geolocation', () => ({
+  __esModule: true,
+  default: {
+    setRNConfiguration: jest.fn(),
+    watchPosition: jest.fn(() => 7),
+    clearWatch: jest.fn(),
+    getCurrentPosition: jest.fn(),
+  },
+}));
+
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    createChannel: jest.fn().mockResolvedValue('ch'),
+    displayNotification: jest.fn().mockResolvedValue('id'),
+    cancelNotification: jest.fn().mockResolvedValue(undefined),
+    registerForegroundService: jest.fn(),
+    stopForegroundService: jest.fn().mockResolvedValue(undefined),
+    getInitialNotification: jest.fn().mockResolvedValue(null),
+    onForegroundEvent: jest.fn(() => () => {}),
+  },
+  AndroidImportance: { HIGH: 4, LOW: 2 },
+  AndroidForegroundServiceType: { FOREGROUND_SERVICE_TYPE_LOCATION: 8 },
+}));
+
 // Mock @react-native-voice/voice
 jest.mock('@react-native-voice/voice', () => ({
   __esModule: true,

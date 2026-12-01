@@ -1,6 +1,7 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KitchyAlert } from './kitchyAlert';
+import { RadarNotifications } from './radarNotifications';
 import { setCurrentTab } from '../store/hardwareSlice';
 import {
   SupermarketPoiService,
@@ -34,9 +35,33 @@ export interface RadarEvaluationResult {
  */
 export class SupermarketRadarService {
   private static watchId: number | null = null;
+  private static permissionPromptedThisSession = false;
+  private static foregroundServiceStarted = false;
+  private static cachedDispatch: any = null;
   private static isRunning: boolean = false;
   private static cachedPendingCount: number = 0;
   private static cachedActiveHouseId: string | null = null;
+
+  /** Módulo de ubicación nativo (@react-native-community/geolocation); null si no está disponible. */
+  private static getGeolocation(): any | null {
+    try {
+      const mod = require('@react-native-community/geolocation');
+      const geo = mod?.default ?? mod;
+      return geo && typeof geo.watchPosition === 'function' ? geo : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** ¿Ya hay permiso de ubicación precisa concedido? (sin mostrar diálogo) */
+  private static async hasFineLocation(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
+    try {
+      return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+    } catch {
+      return false;
+    }
+  }
 
   /**
    * Solicita permisos nativos escalonados en Android:
@@ -193,6 +218,7 @@ export class SupermarketRadarService {
 
     this.cachedPendingCount = pendingCount;
     this.cachedActiveHouseId = activeHouseId || null;
+    this.cachedDispatch = dispatch;
 
     // 1. Verificación de sesión: Jamás rastrear a un usuario no autenticado
     if (!isAuthenticated) {
@@ -218,33 +244,55 @@ export class SupermarketRadarService {
       return;
     }
 
-    // 4. Solicitar permisos si no están concedidos
-    const perms = await this.requestNativePermissions();
-    if (!perms.foregroundGranted) {
+    // 4. Permisos: no se molesta al usuario en cada cambio de la lista. Si ya están concedidos se sigue; si no,
+    //    se pide como mucho una vez por sesión (los interruptores del perfil/lista piden explícitamente).
+    let hasPermission = await this.hasFineLocation();
+    if (!hasPermission && !this.permissionPromptedThisSession) {
+      this.permissionPromptedThisSession = true;
+      const perms = await this.requestNativePermissions();
+      hasPermission = perms.foregroundGranted;
+    }
+    if (!hasPermission) {
       return;
     }
 
-    this.isRunning = true;
+    // 5. Ubicación real (GPS/red) con filtro de distancia para ahorrar batería
+    const geo = this.getGeolocation();
+    if (!geo) {
+      return; // sin módulo nativo (tests/emulador): el radar solo funciona con la simulación
+    }
 
-    // 5. Iniciar escucha de cambios de ubicación significativos
-    const geo = (globalThis as any).navigator?.geolocation;
-    if (geo?.watchPosition) {
+    this.isRunning = true;
+    try {
+      geo.setRNConfiguration?.({ skipPermissionRequests: true, authorizationLevel: 'always' });
       this.watchId = geo.watchPosition(
         async (position: any) => {
           const coords: Coordinates = {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
           };
-          await this.evaluateLocation(coords, this.cachedPendingCount, dispatch);
+          // Se lee el estado más reciente (la lista puede haber cambiado desde que arrancó el watcher)
+          await this.evaluateLocation(coords, this.cachedPendingCount, this.cachedDispatch ?? dispatch);
         },
-        () => {},
+        () => {
+          // Error transitorio de GPS (sin señal, ajustes): se mantiene el watcher
+        },
         {
-          enableHighAccuracy: true,
-          distanceFilter: 100, // Notificar solo tras 100m de desplazamiento real (ahorro masivo de batería)
-          interval: 120000,    // 2 minutos entre chequeos en movimiento
+          enableHighAccuracy: false, // red/GPS equilibrado: suficiente para 150 m y gasta menos
+          distanceFilter: 100, // solo tras 100 m de desplazamiento real
+          interval: 120000,
           fastestInterval: 60000,
         }
       );
+    } catch {
+      this.isRunning = false;
+      this.watchId = null;
+      return;
+    }
+
+    // 6. Servicio en primer plano (notificación persistente) para seguir recibiendo ubicación en segundo plano
+    if (!this.foregroundServiceStarted) {
+      this.foregroundServiceStarted = await RadarNotifications.startForegroundService();
     }
   }
 
@@ -254,13 +302,18 @@ export class SupermarketRadarService {
    */
   static stopTracking(): void {
     if (this.watchId !== null) {
-      const geo = (globalThis as any).navigator?.geolocation;
-      if (geo?.clearWatch) {
-        geo.clearWatch(this.watchId);
+      try {
+        this.getGeolocation()?.clearWatch?.(this.watchId);
+      } catch {
+        // ignorar
       }
       this.watchId = null;
     }
     this.isRunning = false;
+    if (this.foregroundServiceStarted) {
+      this.foregroundServiceStarted = false;
+      RadarNotifications.stopForegroundService();
+    }
   }
 
   /**
@@ -270,6 +323,8 @@ export class SupermarketRadarService {
     this.stopTracking();
     this.cachedPendingCount = 0;
     this.cachedActiveHouseId = null;
+    this.cachedDispatch = null;
+    this.permissionPromptedThisSession = false;
   }
 
   /**
@@ -322,21 +377,27 @@ export class SupermarketRadarService {
     const supermarketName = nearby.supermarket.name;
     const distance = nearby.distanceMeters;
 
-    // 5. Lanzar Notificación Push / Modal nativo de alta prioridad
-    KitchyAlert.show(
-      '¡Estás cerca del súper! (Compra Urgente Pendiente)',
-      `Estás al lado de ${supermarketName} (a ${distance} m) y tienes ${pendingCount} productos en tu lista de la compra. ¡Aprovecha para no tener que volver!`,
-      [
-        { text: 'Ignorar', style: 'cancel' },
-        {
-          text: 'Ver Lista',
-          onPress: () => {
-            dispatch(setCurrentTab('list'));
+    // 5. Aviso: con la app abierta, modal propio; en segundo plano, notificación del sistema
+    const title = '¡Estás cerca del súper! (Compra Urgente Pendiente)';
+    const body = `Estás al lado de ${supermarketName} (a ${distance} m) y tienes ${pendingCount} productos en tu lista de la compra. ¡Aprovecha para no tener que volver!`;
+    if (AppState.currentState !== 'background') {
+      KitchyAlert.show(
+        title,
+        body,
+        [
+          { text: 'Ignorar', style: 'cancel' },
+          {
+            text: 'Ver Lista',
+            onPress: () => {
+              dispatch(setCurrentTab('list'));
+            },
           },
-        },
-      ],
-      { badge: 'Radar Kitchy' }
-    );
+        ],
+        { badge: 'Radar Kitchy' }
+      );
+    } else {
+      await RadarNotifications.notifyNearSupermarket(title, body);
+    }
 
     return {
       triggered: true,

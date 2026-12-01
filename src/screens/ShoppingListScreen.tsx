@@ -49,28 +49,12 @@ export const ShoppingListScreen: React.FC = () => {
   const [isDeactivationModalVisible, setIsDeactivationModalVisible] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  // Carga inicial de preferencia persistida del Radar de Supermercados
-  useEffect(() => {
-    SupermarketRadarService.isRadarEnabled().then((enabled) => {
-      dispatch(setRadarEnabled(enabled));
-    });
-  }, [dispatch]);
-
   // Recarga la lista compartida del hogar (refleja lo que han añadido o marcado otros miembros)
   useEffect(() => {
     ShoppingListSync.load(dispatch, activeHouse?.id || '');
   }, [dispatch, activeHouse?.id]);
 
-  // Monitorización GPS reactiva en segundo plano: Vinculada a sesión, productos pendientes y switch
-  useEffect(() => {
-    const pendingCount = shoppingItems.filter((i) => !i.isChecked).length;
-    SupermarketRadarService.syncTrackingState({
-      isAuthenticated: auth.isAuthenticated,
-      pendingCount,
-      activeHouseId: activeHouse?.id,
-      dispatch,
-    });
-  }, [auth.isAuthenticated, isRadarEnabled, shoppingItems, activeHouse?.id, dispatch]);
+  // El rastreo GPS del radar se orquesta a nivel de App (useEffect en MainNavigator), no desde esta pantalla
 
   // Enfoque automático al llegar mediante redirección NFC o atajo
   useEffect(() => {

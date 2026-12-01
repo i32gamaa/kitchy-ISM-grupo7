@@ -16,7 +16,9 @@ import { Provider } from 'react-redux';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { store, useAppDispatch, useAppSelector } from './src/store';
 import { setInventory } from './src/store/inventorySlice';
-import { setCurrentTab, setPendingNfcRedirect } from './src/store/hardwareSlice';
+import { setCurrentTab, setPendingNfcRedirect, setRadarEnabled } from './src/store/hardwareSlice';
+import { SupermarketRadarService } from './src/services/supermarketRadarService';
+import { RadarNotifications } from './src/services/radarNotifications';
 import { RootTab } from './src/types';
 import { Colors } from './src/theme';
 import { BottomNavigation } from './src/components/BottomNavigation';
@@ -126,6 +128,30 @@ const MainNavigator: React.FC = () => {
       cleanupNfc();
     };
   }, [dispatch]);
+
+  // Radar de supermercados: preferencia persistida + rastreo GPS ligado a sesión, hogar y lista pendiente.
+  // Vive aquí (no en ShoppingListScreen) para que funcione desde cualquier pestaña.
+  const shoppingItems = useAppSelector((state) => state.shoppingList.items);
+  const activeHouseId = useAppSelector((state) => state.auth.activeHouse?.id);
+  const isRadarEnabled = useAppSelector((state) => state.hardware.isRadarEnabled);
+
+  useEffect(() => {
+    SupermarketRadarService.isRadarEnabled().then((enabled) => {
+      dispatch(setRadarEnabled(enabled));
+    });
+  }, [dispatch]);
+
+  useEffect(() => {
+    SupermarketRadarService.syncTrackingState({
+      isAuthenticated,
+      pendingCount: shoppingItems.filter((i) => !i.isChecked).length,
+      activeHouseId,
+      dispatch,
+    });
+  }, [isAuthenticated, isRadarEnabled, shoppingItems, activeHouseId, dispatch]);
+
+  // Al tocar la notificación del radar se abre la lista de la compra
+  useEffect(() => RadarNotifications.subscribeToPress(() => dispatch(setCurrentTab('list'))), [dispatch]);
 
   // Hidratación Offline-First desde Caché Local (RNF3)
   useEffect(() => {
