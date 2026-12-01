@@ -15,6 +15,9 @@ import { VoiceFeedback } from './useHandsFreeVoice';
 export const VoiceBar: React.FC<{
   isMicListening: boolean;
   voiceFeedback: VoiceFeedback | null;
+  heardText: string;
+  assistantVoiceEnabled: boolean;
+  onToggleAssistantVoice: () => void;
   waves: Animated.Value[];
   isTimerRunning: boolean;
   totalSteps: number;
@@ -24,6 +27,9 @@ export const VoiceBar: React.FC<{
 }> = ({
   isMicListening,
   voiceFeedback,
+  heardText,
+  assistantVoiceEnabled,
+  onToggleAssistantVoice,
   waves,
   isTimerRunning,
   totalSteps,
@@ -56,68 +62,113 @@ export const VoiceBar: React.FC<{
         </View>
       )}
 
-      {/* Botón Principal Interactivo: Pulsar para activar/pausar micrófono */}
-      <TouchableOpacity
-        style={[
-          styles.micActionButton,
-          isMicListening && styles.micActionButtonActive,
-        ]}
-        onPress={onToggleMic}
-        activeOpacity={0.85}
-        testID="btn-toggle-mic-cooking"
-      >
-        <View
-          style={[
-            styles.micIconCircle,
-            isMicListening && styles.micIconCircleActive,
-          ]}
+      {/* Lo que el micrófono va entendiendo, en directo */}
+      {isMicListening && (
+        <Text
+          style={styles.heardText}
+          numberOfLines={1}
+          testID="voice-heard-text"
         >
-          <VectorIcon
-            name="mic"
-            size={22}
-            color={isMicListening ? '#000000' : Colors.primaryGreen}
-          />
-        </View>
+          {heardText ? `Te he oído: «${heardText}»` : 'Habla ahora…'}
+        </Text>
+      )}
 
-        <View style={styles.micButtonTextCol}>
-          <Text
+      <View style={styles.controlsRow}>
+        {/* Micrófono: pulsar para activar/pausar */}
+        <TouchableOpacity
+          style={[
+            styles.micActionButton,
+            isMicListening && styles.micActionButtonActive,
+          ]}
+          onPress={onToggleMic}
+          activeOpacity={0.85}
+          testID="btn-toggle-mic-cooking"
+        >
+          <View
             style={[
-              styles.micButtonMainText,
-              isMicListening && styles.micButtonMainTextActive,
+              styles.micIconCircle,
+              isMicListening && styles.micIconCircleActive,
             ]}
           >
-            {isMicListening
-              ? 'Escuchando tu voz...'
-              : 'Pulsar para activar micrófono'}
-          </Text>
-          <Text style={styles.micButtonSubText}>
-            {isMicListening
-              ? 'Di «pasa al siguiente paso» o «ve al paso 4»'
-              : 'Pulsa el botón para dar órdenes por voz'}
-          </Text>
-        </View>
+            <VectorIcon
+              name="mic"
+              size={22}
+              color={isMicListening ? '#000000' : Colors.primaryGreen}
+            />
+          </View>
 
-        {/* Mini ecualizador o badge cuando está activo */}
-        {isMicListening ? (
-          <View style={styles.equalizerRowSmall}>
-            {waves.slice(0, 5).map((waveAnim, wIdx) => (
-              <Animated.View
-                key={`wave-${wIdx}`}
-                style={[
-                  styles.equalizerBarSmall,
-                  {
-                    transform: [{ scaleY: waveAnim }],
-                  },
-                ]}
-              />
-            ))}
+          <View style={styles.micButtonTextCol}>
+            <Text
+              style={[
+                styles.micButtonMainText,
+                isMicListening && styles.micButtonMainTextActive,
+              ]}
+            >
+              {isMicListening
+                ? 'Escuchando tu voz...'
+                : 'Pulsar para activar micrófono'}
+            </Text>
+            <Text style={styles.micButtonSubText}>
+              {isMicListening
+                ? 'Di «siguiente paso», «paso anterior» o «repite el paso»'
+                : 'Y di «siguiente paso», «paso anterior»…'}
+            </Text>
           </View>
-        ) : (
-          <View style={styles.micIdleBadge}>
-            <Text style={styles.micIdleBadgeText}>MUTE</Text>
-          </View>
-        )}
-      </TouchableOpacity>
+
+          {/* Mini ecualizador o badge cuando está activo */}
+          {isMicListening ? (
+            <View style={styles.equalizerRowSmall}>
+              {waves.slice(0, 5).map((waveAnim, wIdx) => (
+                <Animated.View
+                  key={`wave-${wIdx}`}
+                  style={[
+                    styles.equalizerBarSmall,
+                    {
+                      transform: [{ scaleY: waveAnim }],
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.micIdleBadge}>
+              <Text style={styles.micIdleBadgeText}>APAGADO</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        {/* Interruptor claro: ¿el asistente lee los pasos en voz alta? */}
+        <TouchableOpacity
+          style={[
+            styles.assistantToggle,
+            assistantVoiceEnabled && styles.assistantToggleActive,
+          ]}
+          onPress={onToggleAssistantVoice}
+          activeOpacity={0.85}
+          accessibilityLabel={
+            assistantVoiceEnabled
+              ? 'Silenciar la voz del asistente'
+              : 'Activar la voz del asistente'
+          }
+          testID="btn-toggle-assistant-voice"
+        >
+          <VectorIcon
+            name={assistantVoiceEnabled ? 'volume-high' : 'volume-off'}
+            size={22}
+            color={assistantVoiceEnabled ? '#00E676' : '#9CA3AF'}
+          />
+          <Text
+            style={[
+              styles.assistantToggleLabel,
+              assistantVoiceEnabled && styles.assistantToggleLabelActive,
+            ]}
+          >
+            {assistantVoiceEnabled
+              ? 'El asistente\nlee los pasos'
+              : 'Asistente\nsilenciado'}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Chips de comandos rápidos por voz (ideal para tablets, entornos con ruido o dictado rápido) */}
       <ScrollView
@@ -261,6 +312,48 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: Typography.family,
   },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    width: '94%',
+    maxWidth: 560,
+    gap: 10,
+    marginBottom: 8,
+  },
+  heardText: {
+    color: '#00E676',
+    fontSize: 13,
+    fontWeight: '600',
+    fontFamily: Typography.family,
+    marginBottom: 6,
+    maxWidth: '92%',
+  },
+  assistantToggle: {
+    width: 104,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: '#1C1C1E',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 24,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  assistantToggleActive: {
+    backgroundColor: '#12241A',
+    borderColor: 'rgba(0, 230, 118, 0.5)',
+  },
+  assistantToggleLabel: {
+    color: '#9CA3AF',
+    fontSize: 10.5,
+    fontWeight: '700',
+    textAlign: 'center',
+    fontFamily: Typography.family,
+  },
+  assistantToggleLabelActive: {
+    color: '#00E676',
+  },
   micActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -270,9 +363,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    width: '90%',
-    maxWidth: 380,
-    marginBottom: 8,
+    flex: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,

@@ -1,8 +1,8 @@
 diff --git a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
-index f22833e..2dec9cb 100644
+index f22833e..480af19 100644
 --- a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
 +++ b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
-@@ -146,7 +146,7 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+@@ -146,9 +146,17 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
  
    @Override
    public String getName() {
@@ -10,8 +10,18 @@ index f22833e..2dec9cb 100644
 +    return "Voice";
    }
  
++  // Requeridos por NativeEventEmitter (React Native >= 0.65): sin ellos RN avisa en consola
++  // "new NativeEventEmitter() was called with a non-null argument without the required addListener method".
++  @ReactMethod
++  public void addListener(String eventName) {}
++
++  @ReactMethod
++  public void removeListeners(Integer count) {}
++
    @ReactMethod
-@@ -321,9 +321,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+   public void startSpeech(final String locale, final ReadableMap opts, final Callback callback) {
+     if (!isPermissionGranted() && opts.getBoolean("REQUEST_PERMISSIONS_AUTO")) {
+@@ -321,9 +329,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
    public void onPartialResults(Bundle results) {
      WritableArray arr = Arguments.createArray();
  
@@ -27,7 +37,7 @@ index f22833e..2dec9cb 100644
      }
  
      WritableMap event = Arguments.createMap();
-@@ -344,9 +347,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+@@ -344,9 +355,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
    public void onResults(Bundle results) {
      WritableArray arr = Arguments.createArray();
  

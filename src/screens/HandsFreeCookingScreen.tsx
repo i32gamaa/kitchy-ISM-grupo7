@@ -38,6 +38,7 @@ import { VoiceBar } from './handsfree/VoiceBar';
 import { useEqualizerWaves } from './handsfree/useEqualizerWaves';
 import { useStepTransition } from './handsfree/useStepTransition';
 import { useHandsFreeVoice } from './handsfree/useHandsFreeVoice';
+import { useAssistantVoice } from './handsfree/useAssistantVoice';
 
 interface HandsFreeCookingScreenProps {
   onBack?: () => void;
@@ -325,9 +326,11 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({
   ]);
 
   // Control por voz (reconocimiento, comandos y micrófono)
+  const { assistantVoiceEnabled, toggleAssistantVoice } = useAssistantVoice();
   const {
     isMicListening,
     voiceFeedback,
+    heardText,
     toggleVoiceListening,
     handleVoiceCommand,
   } = useHandsFreeVoice({
@@ -424,6 +427,9 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({
       <VoiceBar
         isMicListening={isMicListening}
         voiceFeedback={voiceFeedback}
+        heardText={heardText}
+        assistantVoiceEnabled={assistantVoiceEnabled}
+        onToggleAssistantVoice={toggleAssistantVoice}
         waves={waves}
         isTimerRunning={recipesState.isTimerRunning}
         totalSteps={totalSteps}

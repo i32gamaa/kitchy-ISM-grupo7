@@ -26,6 +26,11 @@ jest.mock('../src/services/speechSynthesisService', () => ({
   SpeechSynthesisService: {
     speak: jest.fn(),
     stop: jest.fn(),
+    isEnabled: jest.fn(() => true),
+    setEnabled: jest.fn(),
+    loadPreference: jest.fn().mockResolvedValue(true),
+    subscribe: jest.fn(() => () => {}),
+    isEcho: jest.fn(() => false),
   },
 }));
 

@@ -6,7 +6,12 @@
  * alargaba el estado "hablando"). Si el módulo nativo no está disponible (tests, emulador sin motor) cae a un
  * temporizador corto para no bloquear la UI.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 type DoneCallback = () => void;
+
+/** Preferencia persistida: ¿el asistente lee los pasos en voz alta? (por defecto sí) */
+export const ASSISTANT_VOICE_KEY = '@kitchy_assistant_voice_enabled';
 
 const normalize = (s: string) =>
   s
@@ -53,6 +58,8 @@ export class SpeechSynthesisService {
   private static currentText = '';
   private static onDone: DoneCallback | null = null;
   private static fallbackTimer: any = null;
+  private static enabled = true;
+  private static listeners = new Set<(enabled: boolean) => void>();
   private static ready: Promise<void> | null = null;
   private static isReady = false;
 
@@ -134,10 +141,64 @@ export class SpeechSynthesisService {
     }
   }
 
-  /** Lee un texto en voz alta. `onDone` se invoca al terminar o cancelarse la lectura. */
-  static speak(text: string, onDone?: DoneCallback) {
+  /** ¿Está activada la lectura automática de los pasos? */
+  static isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  /** Activa o silencia al asistente y guarda la preferencia. Al silenciar corta la lectura en curso. */
+  static async setEnabled(enabled: boolean): Promise<void> {
+    this.enabled = enabled;
+    if (!enabled) this.stop();
+    this.listeners.forEach(l => l(enabled));
+    try {
+      await AsyncStorage.setItem(
+        ASSISTANT_VOICE_KEY,
+        enabled ? 'true' : 'false',
+      );
+    } catch {
+      // la preferencia solo vale para esta sesión
+    }
+  }
+
+  /** Carga la preferencia guardada (llamar al abrir la pantalla). */
+  static async loadPreference(): Promise<boolean> {
+    try {
+      const stored = await AsyncStorage.getItem(ASSISTANT_VOICE_KEY);
+      if (stored !== null) {
+        this.enabled = stored !== 'false';
+        this.listeners.forEach(l => l(this.enabled));
+      }
+    } catch {
+      // se mantiene el valor actual
+    }
+    return this.enabled;
+  }
+
+  /** Avisa de los cambios de la preferencia (para la interfaz). Devuelve la función de baja. */
+  static subscribe(listener: (enabled: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Lee un texto en voz alta. `onDone` se invoca al terminar o cancelarse la lectura.
+   * Si el asistente está silenciado no se lee nada (y `onDone` se invoca al instante), salvo con `force`
+   * (cuando el usuario lo pide explícitamente, p. ej. «repite el paso»).
+   */
+  static speak(
+    text: string,
+    onDone?: DoneCallback,
+    options: { force?: boolean } = {},
+  ) {
     this.init();
     if (!text || text.trim() === '') return;
+    if (!this.enabled && !options.force) {
+      if (onDone) onDone();
+      return;
+    }
 
     // Una lectura nueva sustituye a la anterior (y avisa a su callback)
     if (this.isSpeaking) {

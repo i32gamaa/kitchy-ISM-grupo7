@@ -50,7 +50,8 @@ interface VectorIconProps {
     | 'radar'
     | 'logout'
     | 'format-list-numbered'
-    | 'volume-high';
+    | 'volume-high'
+    | 'volume-off';
   size?: number;
   color?: string;
   bgColor?: string;
@@ -58,7 +59,7 @@ interface VectorIconProps {
 
 /**
  * VectorIcon - Componente de Iconografía Vectorial Limpia (Cero Emojis).
- * 
+ *
  * Cumple estrictamente la directiva UI/UX Premium de Fotorrealismo:
  * Reemplaza emojis de baja calidad con trazados geométricos vectoriales tipo Feather / Ionicons.
  */
@@ -71,7 +72,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
   switch (name) {
     case 'camera':
       return (
-        <View style={{ width: size, height: size * 0.8, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size * 0.8,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Pequeña pestaña superior del visor */}
           <View
             style={{
@@ -197,7 +205,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'house':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Tejado triangular */}
           <View
             style={{
@@ -241,7 +256,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'thermometer':
       return (
-        <View style={{ width: size * 0.6, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: size * 0.6,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           {/* Tubo vertical */}
           <View
             style={{
@@ -283,7 +305,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'timer':
       return (
-        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           {/* Pulsador superior */}
           <View
             style={{
@@ -358,7 +387,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'hand-wave':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Palma estilizada */}
           <View
             style={{
@@ -389,7 +425,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'zap':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: 0,
@@ -447,7 +490,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
     case 'plus':
     case 'add':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               position: 'absolute',
@@ -471,9 +521,31 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'pause':
       return (
-        <View style={{ width: size, height: size, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' }}>
-          <View style={{ width: size * 0.24, height: size * 0.8, backgroundColor: color, borderRadius: 2 }} />
-          <View style={{ width: size * 0.24, height: size * 0.8, backgroundColor: color, borderRadius: 2 }} />
+        <View
+          style={{
+            width: size,
+            height: size,
+            flexDirection: 'row',
+            justifyContent: 'space-evenly',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.24,
+              height: size * 0.8,
+              backgroundColor: color,
+              borderRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.24,
+              height: size * 0.8,
+              backgroundColor: color,
+              borderRadius: 2,
+            }}
+          />
         </View>
       );
 
@@ -513,18 +585,55 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
             alignItems: 'center',
           }}
         >
-          <View style={{ width: 2, height: '100%', backgroundColor: color, borderRadius: 1 }} />
+          <View
+            style={{
+              width: 2,
+              height: '100%',
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
           <View style={{ width: 1, height: '100%', backgroundColor: color }} />
-          <View style={{ width: 3, height: '100%', backgroundColor: color, borderRadius: 1 }} />
-          <View style={{ width: 1.5, height: '100%', backgroundColor: color }} />
-          <View style={{ width: 2, height: '100%', backgroundColor: color, borderRadius: 1 }} />
-          <View style={{ width: 3.5, height: '100%', backgroundColor: color, borderRadius: 1 }} />
+          <View
+            style={{
+              width: 3,
+              height: '100%',
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
+          <View
+            style={{ width: 1.5, height: '100%', backgroundColor: color }}
+          />
+          <View
+            style={{
+              width: 2,
+              height: '100%',
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
+          <View
+            style={{
+              width: 3.5,
+              height: '100%',
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
         </View>
       );
 
     case 'shopping-cart':
       return (
-        <View style={{ width: size, height: size * 0.9, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size * 0.9,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Cesta del carrito */}
           <View
             style={{
@@ -538,9 +647,30 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
             }}
           />
           {/* Ruedas */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: size * 0.65, marginTop: 2 }}>
-            <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: (size * 0.16) / 2, backgroundColor: color }} />
-            <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: (size * 0.16) / 2, backgroundColor: color }} />
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              width: size * 0.65,
+              marginTop: 2,
+            }}
+          >
+            <View
+              style={{
+                width: size * 0.16,
+                height: size * 0.16,
+                borderRadius: (size * 0.16) / 2,
+                backgroundColor: color,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.16,
+                height: size * 0.16,
+                borderRadius: (size * 0.16) / 2,
+                backgroundColor: color,
+              }}
+            />
           </View>
         </View>
       );
@@ -558,18 +688,47 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
           }}
         >
           {/* Barra superior de calendario */}
-          <View style={{ width: '100%', height: size * 0.28, backgroundColor: color }} />
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <View style={{ width: size * 0.25, height: size * 0.2, backgroundColor: color, borderRadius: 1 }} />
+          <View
+            style={{
+              width: '100%',
+              height: size * 0.28,
+              backgroundColor: color,
+            }}
+          />
+          <View
+            style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+          >
+            <View
+              style={{
+                width: size * 0.25,
+                height: size * 0.2,
+                backgroundColor: color,
+                borderRadius: 1,
+              }}
+            />
           </View>
         </View>
       );
 
     case 'trash':
       return (
-        <View style={{ width: size * 0.8, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.8,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Tapa del cubo */}
-          <View style={{ width: size * 0.9, height: 2, backgroundColor: color, borderRadius: 1 }} />
+          <View
+            style={{
+              width: size * 0.9,
+              height: 2,
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
           {/* Cubo */}
           <View
             style={{
@@ -588,7 +747,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'flash':
       return (
-        <View style={{ width: size * 0.8, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.8,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: 0,
@@ -607,7 +773,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'chevron-up':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.45,
@@ -623,7 +796,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'chevron-left':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.45,
@@ -639,7 +819,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'chevron-right':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.45,
@@ -655,7 +842,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'minus':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.65,
@@ -669,7 +863,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'play':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: 0,
@@ -688,7 +889,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'arrow-up':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.35,
@@ -715,48 +923,196 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'image':
       return (
-        <View style={{ width: size, height: size * 0.8, borderWidth: 1.6, borderColor: color, borderRadius: 3, justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ width: size * 0.25, height: size * 0.25, borderRadius: (size * 0.25) / 2, backgroundColor: color, position: 'absolute', top: size * 0.1, left: size * 0.15 }} />
-          <View style={{ width: 0, height: 0, borderLeftWidth: size * 0.3, borderRightWidth: size * 0.3, borderBottomWidth: size * 0.35, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color, position: 'absolute', bottom: 0, right: size * 0.05 }} />
+        <View
+          style={{
+            width: size,
+            height: size * 0.8,
+            borderWidth: 1.6,
+            borderColor: color,
+            borderRadius: 3,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.25,
+              height: size * 0.25,
+              borderRadius: (size * 0.25) / 2,
+              backgroundColor: color,
+              position: 'absolute',
+              top: size * 0.1,
+              left: size * 0.15,
+            }}
+          />
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              borderLeftWidth: size * 0.3,
+              borderRightWidth: size * 0.3,
+              borderBottomWidth: size * 0.35,
+              borderLeftColor: 'transparent',
+              borderRightColor: 'transparent',
+              borderBottomColor: color,
+              position: 'absolute',
+              bottom: 0,
+              right: size * 0.05,
+            }}
+          />
         </View>
       );
 
     case 'close':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ width: size * 0.7, height: 2, backgroundColor: color, transform: [{ rotate: '45deg' }], position: 'absolute' }} />
-          <View style={{ width: size * 0.7, height: 2, backgroundColor: color, transform: [{ rotate: '-45deg' }], position: 'absolute' }} />
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.7,
+              height: 2,
+              backgroundColor: color,
+              transform: [{ rotate: '45deg' }],
+              position: 'absolute',
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.7,
+              height: 2,
+              backgroundColor: color,
+              transform: [{ rotate: '-45deg' }],
+              position: 'absolute',
+            }}
+          />
         </View>
       );
 
     case 'shopping-bag':
       return (
-        <View style={{ width: size * 0.8, height: size, justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ width: size * 0.35, height: size * 0.25, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: color, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
-          <View style={{ width: size * 0.75, height: size * 0.6, borderWidth: 1.5, borderColor: color, borderRadius: 3 }} />
+        <View
+          style={{
+            width: size * 0.8,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.35,
+              height: size * 0.25,
+              borderTopWidth: 1.5,
+              borderLeftWidth: 1.5,
+              borderRightWidth: 1.5,
+              borderColor: color,
+              borderTopLeftRadius: 6,
+              borderTopRightRadius: 6,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.75,
+              height: size * 0.6,
+              borderWidth: 1.5,
+              borderColor: color,
+              borderRadius: 3,
+            }}
+          />
         </View>
       );
 
     case 'users':
     case 'people':
       return (
-        <View style={{ width: size, height: size * 0.8, justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ width: size * 0.35, height: size * 0.35, borderRadius: (size * 0.35) / 2, borderWidth: 1.4, borderColor: color, position: 'absolute', top: 0, left: size * 0.1 }} />
-          <View style={{ width: size * 0.3, height: size * 0.3, borderRadius: (size * 0.3) / 2, borderWidth: 1.4, borderColor: color, position: 'absolute', top: 0, right: size * 0.1 }} />
-          <View style={{ width: size * 0.6, height: size * 0.35, borderTopWidth: 1.4, borderLeftWidth: 1.4, borderRightWidth: 1.4, borderColor: color, borderTopLeftRadius: 8, borderTopRightRadius: 8, position: 'absolute', bottom: 0, left: 0 }} />
+        <View
+          style={{
+            width: size,
+            height: size * 0.8,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.35,
+              height: size * 0.35,
+              borderRadius: (size * 0.35) / 2,
+              borderWidth: 1.4,
+              borderColor: color,
+              position: 'absolute',
+              top: 0,
+              left: size * 0.1,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.3,
+              height: size * 0.3,
+              borderRadius: (size * 0.3) / 2,
+              borderWidth: 1.4,
+              borderColor: color,
+              position: 'absolute',
+              top: 0,
+              right: size * 0.1,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.6,
+              height: size * 0.35,
+              borderTopWidth: 1.4,
+              borderLeftWidth: 1.4,
+              borderRightWidth: 1.4,
+              borderColor: color,
+              borderTopLeftRadius: 8,
+              borderTopRightRadius: 8,
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+            }}
+          />
         </View>
       );
 
     case 'layers':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ width: size * 0.65, height: size * 0.35, borderWidth: 1.4, borderColor: color, transform: [{ rotate: '45deg' }] }} />
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.65,
+              height: size * 0.35,
+              borderWidth: 1.4,
+              borderColor: color,
+              transform: [{ rotate: '45deg' }],
+            }}
+          />
         </View>
       );
 
     case 'radar':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Círculo exterior */}
           <View
             style={{
@@ -797,7 +1153,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'location':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.6,
@@ -825,7 +1188,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'mic':
       return (
-        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.42,
@@ -861,7 +1231,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'bell':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.55,
@@ -873,24 +1250,70 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
               borderBottomWidth: 0,
             }}
           />
-          <View style={{ width: size * 0.75, height: 1.8, backgroundColor: color }} />
-          <View style={{ width: size * 0.2, height: size * 0.1, backgroundColor: color, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, marginTop: 1 }} />
+          <View
+            style={{ width: size * 0.75, height: 1.8, backgroundColor: color }}
+          />
+          <View
+            style={{
+              width: size * 0.2,
+              height: size * 0.1,
+              backgroundColor: color,
+              borderBottomLeftRadius: 3,
+              borderBottomRightRadius: 3,
+              marginTop: 1,
+            }}
+          />
         </View>
       );
 
     case 'more-vertical':
       const dotSize = Math.max(3, Math.round(size * 0.18));
       return (
-        <View style={{ width: size, height: size, justifyContent: 'space-evenly', alignItems: 'center' }}>
-          <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
-          <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
-          <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'space-evenly',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize / 2,
+              backgroundColor: color,
+            }}
+          />
+          <View
+            style={{
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize / 2,
+              backgroundColor: color,
+            }}
+          />
+          <View
+            style={{
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize / 2,
+              backgroundColor: color,
+            }}
+          />
         </View>
       );
 
     case 'logout':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Marco de puerta/salida */}
           <View
             style={{
@@ -935,19 +1358,70 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'restaurant':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Tenedor izquierdo */}
-          <View style={{ position: 'absolute', left: size * 0.18, width: 2, height: size * 0.75, backgroundColor: color, borderRadius: 1 }} />
-          <View style={{ position: 'absolute', left: size * 0.1, top: size * 0.12, width: size * 0.22, height: 2, backgroundColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.18,
+              width: 2,
+              height: size * 0.75,
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.1,
+              top: size * 0.12,
+              width: size * 0.22,
+              height: 2,
+              backgroundColor: color,
+            }}
+          />
           {/* Cuchillo derecho */}
-          <View style={{ position: 'absolute', right: size * 0.18, width: 2.2, height: size * 0.75, backgroundColor: color, borderRadius: 1 }} />
-          <View style={{ position: 'absolute', right: size * 0.16, top: size * 0.12, width: size * 0.14, height: size * 0.35, borderTopRightRadius: 4, backgroundColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              right: size * 0.18,
+              width: 2.2,
+              height: size * 0.75,
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              right: size * 0.16,
+              top: size * 0.12,
+              width: size * 0.14,
+              height: size * 0.35,
+              borderTopRightRadius: 4,
+              backgroundColor: color,
+            }}
+          />
         </View>
       );
 
     case 'flame':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.55,
@@ -965,7 +1439,15 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
     case 'heart': {
       const s = Math.round(size * 0.52);
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center', overflow: 'visible' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+            overflow: 'visible',
+          }}
+        >
           <View
             style={{
               width: s,
@@ -1006,7 +1488,15 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
       const s = Math.round(size * 0.52);
       const bg = bgColor || '#27272A';
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center', overflow: 'visible' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+            overflow: 'visible',
+          }}
+        >
           <View
             style={{
               width: s,
@@ -1084,7 +1574,14 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'pencil':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <View
             style={{
               width: size * 0.28,
@@ -1100,34 +1597,141 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
 
     case 'share-social':
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Nodo derecho superior */}
-          <View style={{ position: 'absolute', top: size * 0.15, right: size * 0.12, width: size * 0.24, height: size * 0.24, borderRadius: (size * 0.24) / 2, backgroundColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              top: size * 0.15,
+              right: size * 0.12,
+              width: size * 0.24,
+              height: size * 0.24,
+              borderRadius: (size * 0.24) / 2,
+              backgroundColor: color,
+            }}
+          />
           {/* Nodo izquierdo centro */}
-          <View style={{ position: 'absolute', top: size * 0.38, left: size * 0.12, width: size * 0.24, height: size * 0.24, borderRadius: (size * 0.24) / 2, backgroundColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              top: size * 0.38,
+              left: size * 0.12,
+              width: size * 0.24,
+              height: size * 0.24,
+              borderRadius: (size * 0.24) / 2,
+              backgroundColor: color,
+            }}
+          />
           {/* Nodo derecho inferior */}
-          <View style={{ position: 'absolute', bottom: size * 0.15, right: size * 0.12, width: size * 0.24, height: size * 0.24, borderRadius: (size * 0.24) / 2, backgroundColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: size * 0.15,
+              right: size * 0.12,
+              width: size * 0.24,
+              height: size * 0.24,
+              borderRadius: (size * 0.24) / 2,
+              backgroundColor: color,
+            }}
+          />
           {/* Conexiones */}
-          <View style={{ position: 'absolute', top: size * 0.32, left: size * 0.25, width: size * 0.5, height: 1.6, backgroundColor: color, transform: [{ rotate: '-25deg' }] }} />
-          <View style={{ position: 'absolute', bottom: size * 0.32, left: size * 0.25, width: size * 0.5, height: 1.6, backgroundColor: color, transform: [{ rotate: '25deg' }] }} />
+          <View
+            style={{
+              position: 'absolute',
+              top: size * 0.32,
+              left: size * 0.25,
+              width: size * 0.5,
+              height: 1.6,
+              backgroundColor: color,
+              transform: [{ rotate: '-25deg' }],
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: size * 0.32,
+              left: size * 0.25,
+              width: size * 0.5,
+              height: 1.6,
+              backgroundColor: color,
+              transform: [{ rotate: '25deg' }],
+            }}
+          />
         </View>
       );
 
     case 'format-list-numbered':
       // Icono de lista numerada: tres líneas horizontales con punto delante
       return (
-        <View style={{ width: size, height: size, justifyContent: 'space-evenly', alignItems: 'flex-start', paddingHorizontal: 1 }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'space-evenly',
+            alignItems: 'flex-start',
+            paddingHorizontal: 1,
+          }}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
-            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+            <View
+              style={{
+                width: Math.max(2, size * 0.14),
+                height: Math.max(2, size * 0.14),
+                borderRadius: 1,
+                backgroundColor: color,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.62,
+                height: Math.max(1.5, size * 0.1),
+                backgroundColor: color,
+                borderRadius: 1,
+              }}
+            />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
-            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+            <View
+              style={{
+                width: Math.max(2, size * 0.14),
+                height: Math.max(2, size * 0.14),
+                borderRadius: 1,
+                backgroundColor: color,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.62,
+                height: Math.max(1.5, size * 0.1),
+                backgroundColor: color,
+                borderRadius: 1,
+              }}
+            />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <View style={{ width: Math.max(2, size * 0.14), height: Math.max(2, size * 0.14), borderRadius: 1, backgroundColor: color }} />
-            <View style={{ width: size * 0.62, height: Math.max(1.5, size * 0.1), backgroundColor: color, borderRadius: 1 }} />
+            <View
+              style={{
+                width: Math.max(2, size * 0.14),
+                height: Math.max(2, size * 0.14),
+                borderRadius: 1,
+                backgroundColor: color,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.62,
+                height: Math.max(1.5, size * 0.1),
+                backgroundColor: color,
+                borderRadius: 1,
+              }}
+            />
           </View>
         </View>
       );
@@ -1135,15 +1739,116 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
     case 'volume-high':
       // Icono de volumen: altavoz + ondas sonoras
       return (
-        <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           {/* Cuerpo del altavoz */}
-          <View style={{ position: 'absolute', left: size * 0.05, width: size * 0.28, height: size * 0.42, backgroundColor: color, borderRadius: 2 }} />
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.05,
+              width: size * 0.28,
+              height: size * 0.42,
+              backgroundColor: color,
+              borderRadius: 2,
+            }}
+          />
           {/* Membrana cónica */}
-          <View style={{ position: 'absolute', left: size * 0.15, width: 0, height: 0, borderTopWidth: size * 0.35, borderBottomWidth: size * 0.35, borderRightWidth: size * 0.22, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: color }} />
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.15,
+              width: 0,
+              height: 0,
+              borderTopWidth: size * 0.35,
+              borderBottomWidth: size * 0.35,
+              borderRightWidth: size * 0.22,
+              borderTopColor: 'transparent',
+              borderBottomColor: 'transparent',
+              borderRightColor: color,
+            }}
+          />
           {/* Onda interior */}
-          <View style={{ position: 'absolute', right: size * 0.28, width: size * 0.18, height: size * 0.34, borderRightWidth: 1.6, borderColor: color, borderTopRightRadius: size * 0.18, borderBottomRightRadius: size * 0.18, borderLeftWidth: 0 }} />
+          <View
+            style={{
+              position: 'absolute',
+              right: size * 0.28,
+              width: size * 0.18,
+              height: size * 0.34,
+              borderRightWidth: 1.6,
+              borderColor: color,
+              borderTopRightRadius: size * 0.18,
+              borderBottomRightRadius: size * 0.18,
+              borderLeftWidth: 0,
+            }}
+          />
           {/* Onda exterior */}
-          <View style={{ position: 'absolute', right: size * 0.08, width: size * 0.26, height: size * 0.55, borderRightWidth: 1.6, borderColor: color, borderTopRightRadius: size * 0.26, borderBottomRightRadius: size * 0.26, borderLeftWidth: 0 }} />
+          <View
+            style={{
+              position: 'absolute',
+              right: size * 0.08,
+              width: size * 0.26,
+              height: size * 0.55,
+              borderRightWidth: 1.6,
+              borderColor: color,
+              borderTopRightRadius: size * 0.26,
+              borderBottomRightRadius: size * 0.26,
+              borderLeftWidth: 0,
+            }}
+          />
+        </View>
+      );
+
+    case 'volume-off':
+      // Altavoz silenciado: cuerpo + membrana + línea diagonal
+      return (
+        <View
+          style={{
+            width: size,
+            height: size,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.08,
+              width: size * 0.28,
+              height: size * 0.42,
+              backgroundColor: color,
+              borderRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: size * 0.18,
+              width: 0,
+              height: 0,
+              borderTopWidth: size * 0.35,
+              borderBottomWidth: size * 0.35,
+              borderRightWidth: size * 0.22,
+              borderTopColor: 'transparent',
+              borderBottomColor: 'transparent',
+              borderRightColor: color,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              width: size * 1.05,
+              height: Math.max(2, size * 0.1),
+              backgroundColor: color,
+              borderRadius: 1,
+              transform: [{ rotate: '-45deg' }],
+            }}
+          />
         </View>
       );
 
@@ -1151,4 +1856,3 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
       return null;
   }
 };
-

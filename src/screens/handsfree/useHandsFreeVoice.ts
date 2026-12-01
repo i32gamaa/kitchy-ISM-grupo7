@@ -41,6 +41,8 @@ export function useHandsFreeVoice(params: {
   const [voiceFeedback, setVoiceFeedback] = useState<VoiceFeedback | null>(
     null,
   );
+  // Lo que el micrófono va entendiendo, en directo (se borra al terminar la frase)
+  const [heardText, setHeardText] = useState<string>('');
   const feedbackTimeoutRef = useRef<any>(null);
 
   // Procesamiento y ejecución inteligente de comandos de voz
@@ -48,6 +50,8 @@ export function useHandsFreeVoice(params: {
     (text: string) => {
       if (!text || !text.trim()) return;
       const cleanText = text.trim();
+      setHeardText(cleanText);
+      setTimeout(() => setHeardText(''), 2500);
       // El micrófono puede captar la propia voz de Kitchy leyendo el paso: no es un comando
       if (SpeechSynthesisService.isEcho(cleanText)) return;
 
@@ -101,7 +105,8 @@ export function useHandsFreeVoice(params: {
         HapticFeedback.selectionAsync();
         if (currentStep) {
           const speechText = `${currentStep.title}. ${currentStep.text}`;
-          SpeechSynthesisService.speak(speechText);
+          // «repite el paso» es una petición explícita: se lee aunque el asistente esté silenciado
+          SpeechSynthesisService.speak(speechText, undefined, { force: true });
           setVoiceFeedback({
             message: `🔊 Repitiendo: ${currentStep.title}`,
             type: 'info',
@@ -158,6 +163,7 @@ export function useHandsFreeVoice(params: {
     if (isMicListening) {
       await VoiceRecognitionService.stopListening();
       setIsMicListening(false);
+      setHeardText('');
       setVoiceFeedback({
         message: 'Micrófono pausado. Pulsa el botón para reactivar.',
         type: 'info',
@@ -175,11 +181,14 @@ export function useHandsFreeVoice(params: {
         },
         errMsg => {
           setIsMicListening(false);
+          setHeardText('');
           setVoiceFeedback({
             message: errMsg || 'Error al iniciar reconocimiento de voz',
             type: 'error',
           });
         },
+        undefined,
+        (partial: string) => setHeardText(partial),
       );
       if (!started) {
         setIsMicListening(false);
@@ -197,6 +206,7 @@ export function useHandsFreeVoice(params: {
   return {
     isMicListening,
     voiceFeedback,
+    heardText,
     toggleVoiceListening,
     handleVoiceCommand,
   };
