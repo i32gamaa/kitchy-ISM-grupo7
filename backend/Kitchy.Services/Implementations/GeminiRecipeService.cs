@@ -33,7 +33,13 @@ namespace Kitchy.Services.Implementations
         private readonly IConfiguration _configuration;
         private readonly ILogger<GeminiRecipeService> _logger;
 
-        private const string DefaultModel = "gemini-flash-latest";
+        // Modelos por orden de preferencia (configurables con Gemini:Models). Los alias "-latest" siguen al modelo vigente.
+        private static readonly string[] DefaultModels =
+        {
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite"
+        };
         private const string BaseGeminiUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
         public GeminiRecipeService(
@@ -91,6 +97,13 @@ namespace Kitchy.Services.Implementations
             return GenerateHeuristicRecipes(houseId, currentUserId, pantryItems, urgentNames, clampedOptions, forcedIngredients, cravingPrompt);
         }
 
+        private IEnumerable<string> ResolveModels()
+        {
+            var configured = _configuration.GetSection("Gemini:Models").GetChildren()
+                .Select(c => c.Value).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToArray();
+            return configured.Length > 0 ? configured : DefaultModels;
+        }
+
         private async Task<List<RecipeDto>?> InvokeGeminiApiAsync(
             string apiKey,
             List<InventoryItem> pantryItems,
@@ -100,9 +113,6 @@ namespace Kitchy.Services.Implementations
             string? cravingPrompt)
         {
             var prompt = BuildPrompt(pantryItems, urgentNames, maxOptions, forcedIngredients, cravingPrompt);
-
-            // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
-            var endpoint = $"{BaseGeminiUrl}/{DefaultModel}:generateContent";
 
             var requestBody = new
             {
@@ -121,29 +131,51 @@ namespace Kitchy.Services.Implementations
                     temperature = 0.8,
                     topK = 40,
                     topP = 0.95,
-                    maxOutputTokens = 2048,
+                    maxOutputTokens = 4096,
                     responseMimeType = "application/json"
                 }
             };
+            var requestJson = JsonSerializer.Serialize(requestBody);
 
-            var jsonContent = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Content = jsonContent;
-            // Autenticación por cabecera x-goog-api-key
-            request.Headers.Add("x-goog-api-key", apiKey);
-
-            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(25));
-            var response = await _httpClient.SendAsync(request, cts.Token);
-
-            if (!response.IsSuccessStatusCode)
+            // Se prueban varios modelos en orden: los "lite" responden en ~1-2 s y los modelos grandes se saturan
+            // con frecuencia (503 "alta demanda"), lo que antes hacía caer siempre al generador local.
+            foreach (var model in ResolveModels())
             {
-                _logger.LogWarning("Gemini HTTP {StatusCode}: {Reason}", response.StatusCode, response.ReasonPhrase);
-                return null;
+                try
+                {
+                    // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
+                    using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseGeminiUrl}/{model}:generateContent");
+                    request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
+                    request.Headers.Add("x-goog-api-key", apiKey);
+
+                    using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                    var response = await _httpClient.SendAsync(request, cts.Token);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        _logger.LogWarning("Gemini {Model} HTTP {StatusCode}: {Reason}", model, (int)response.StatusCode, response.ReasonPhrase);
+                        continue;
+                    }
+
+                    var parsed = ParseGeminiResponse(await response.Content.ReadAsStringAsync());
+                    if (parsed != null && parsed.Any())
+                    {
+                        _logger.LogInformation("Recetas generadas con Gemini ({Model})", model);
+                        return parsed;
+                    }
+                    _logger.LogWarning("Gemini {Model} devolvió una respuesta sin recetas utilizables", model);
+                }
+                catch (OperationCanceledException)
+                {
+                    _logger.LogWarning("Gemini {Model}: tiempo de espera agotado", model);
+                }
+                catch (HttpRequestException ex)
+                {
+                    _logger.LogWarning("Gemini {Model}: error de red: {Message}", model, ex.Message);
+                }
             }
 
-            var responseJson = await response.Content.ReadAsStringAsync();
-            return ParseGeminiResponse(responseJson);
+            return null;
         }
 
         private string BuildPrompt(
