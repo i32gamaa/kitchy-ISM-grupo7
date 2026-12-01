@@ -19,14 +19,17 @@ namespace Kitchy.API.Controllers
         private readonly IInventoryRepository _inventoryRepository;
         private readonly IHouseSocialService _socialService;
         private readonly IUserRepository _userRepository;
+        private readonly IHouseRepository _houseRepo;
 
         public RecipesController(
             IRecipeService recipeService,
             IGeminiRecipeService geminiRecipeService,
             IInventoryRepository inventoryRepository,
             IHouseSocialService socialService,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            IHouseRepository houseRepo)
         {
+            _houseRepo = houseRepo;
             _recipeService = recipeService;
             _geminiRecipeService = geminiRecipeService;
             _inventoryRepository = inventoryRepository;
@@ -37,7 +40,7 @@ namespace Kitchy.API.Controllers
         [HttpGet]
         public async Task<ActionResult<List<RecipeDto>>> GetRecipes([FromQuery] Guid houseId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var recipes = await _recipeService.GetRecipesAsync(houseId, CurrentUserId);
             return Ok(recipes);
@@ -46,7 +49,7 @@ namespace Kitchy.API.Controllers
         [HttpGet("suggested")]
         public async Task<ActionResult<List<RecipeDto>>> GetExpiringSuggestions([FromQuery] Guid houseId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var suggestions = await _recipeService.GetExpiringProductSuggestionsAsync(houseId);
             return Ok(suggestions);
@@ -55,7 +58,7 @@ namespace Kitchy.API.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<RecipeDto>> GetRecipeById(Guid id, [FromQuery] Guid houseId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var recipe = await _recipeService.GetRecipeByIdAsync(id, houseId, CurrentUserId);
             if (recipe == null) return NotFound();
@@ -73,7 +76,7 @@ namespace Kitchy.API.Controllers
             [FromQuery] Guid houseId,
             [FromBody] GenerateRecipeOptionsRequestDto? request = null)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var pantryItems = await _inventoryRepository.GetByHouseAsync(houseId);
             bool forceUrgent = request?.ForceUrgentPriority ?? true;
@@ -99,7 +102,7 @@ namespace Kitchy.API.Controllers
         [HttpPost("create")]
         public async Task<ActionResult<RecipeDto>> CreateRecipe([FromQuery] Guid houseId, [FromBody] CreateRecipeDto dto)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var created = await _recipeService.CreateRecipeAsync(houseId, CurrentUserId, dto);
             return CreatedAtAction(nameof(GetRecipeById), new { id = created.Id, houseId }, created);
@@ -112,7 +115,7 @@ namespace Kitchy.API.Controllers
         [HttpPut("{id}")]
         public async Task<ActionResult<RecipeDto>> UpdateRecipe(Guid id, [FromQuery] Guid houseId, [FromBody] UpdateRecipeDto dto)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var updated = await _recipeService.UpdateRecipeAsync(id, houseId, CurrentUserId, dto);
             if (updated == null) return NotFound();
@@ -127,10 +130,17 @@ namespace Kitchy.API.Controllers
         [HttpPost("{id}/favorite")]
         public async Task<ActionResult<object>> ToggleFavorite(Guid id, [FromQuery] Guid houseId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
-            var isFav = await _recipeService.ToggleFavoriteAsync(id, CurrentUserId);
-            return Ok(new { recipeId = id, isFavorite = isFav });
+            try
+            {
+                var isFav = await _recipeService.ToggleFavoriteAsync(id, houseId, CurrentUserId);
+                return Ok(new { recipeId = id, isFavorite = isFav });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound("Receta no encontrada.");
+            }
         }
 
         /// <summary>
@@ -140,7 +150,7 @@ namespace Kitchy.API.Controllers
         [HttpPost("{id}/share-to-chat")]
         public async Task<ActionResult<object>> ShareToChat(Guid id, [FromQuery] Guid houseId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var recipe = await _recipeService.GetRecipeByIdAsync(id, houseId, CurrentUserId);
             if (recipe == null) return NotFound("Receta no encontrada.");
@@ -179,7 +189,7 @@ namespace Kitchy.API.Controllers
             [FromQuery] Guid houseId,
             [FromBody] CompleteCookingRequestDto? dto = null)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             try
             {

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useAppDispatch } from '../store';
 import { setCredentials } from '../store/authSlice';
+import { bootstrapSessionData } from '../services/sessionBootstrap';
 import { ApiService } from '../services/api';
 import { Colors, Typography } from '../theme';
 
@@ -84,6 +85,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             })
           );
           isAuth = true;
+          // Sin await: la sesión ya es válida y la UI no debe esperar a la red; los datos se rellenan al llegar.
+          bootstrapSessionData(dispatch, session.defaultHouseId).catch(() => {});
         }
       } catch {
         isAuth = false;

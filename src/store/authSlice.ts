@@ -35,6 +35,17 @@ const initialHouses: House[] = [
   },
 ];
 
+/**
+ * Hogar "vacío" para usuarios que aún no tienen ninguno (id vacío: no coincide con ningún hogar real, así que
+ * ninguna llamada a la API puede apuntar a datos de otro hogar).
+ */
+export const NO_HOUSE: House = {
+  id: '',
+  name: 'Sin hogar',
+  inviteCode: '',
+  memberCount: 0,
+};
+
 const initialState: AuthState = {
   token: null,
   isAuthenticated: false,
@@ -108,6 +119,16 @@ export const authSlice = createSlice({
       }
       state.activeHouse = action.payload;
     },
+    /**
+     * Sustituye los hogares por los reales del servidor y elige el activo: el indicado, si pertenece al usuario,
+     * si no el primero; sin hogares queda NO_HOUSE.
+     */
+    setHouses: (state, action: PayloadAction<{ houses: House[]; preferredHouseId?: string | null }>) => {
+      const { houses, preferredHouseId } = action.payload;
+      state.availableHouses = houses;
+      state.activeHouse =
+        houses.find((h) => h.id === preferredHouseId) ?? houses[0] ?? NO_HOUSE;
+    },
     setAvailableHouses: (state, action: PayloadAction<House[]>) => {
       state.availableHouses = action.payload;
       if (!state.availableHouses.some((h) => h.id === state.activeHouse.id) && state.availableHouses.length > 0) {
@@ -124,6 +145,7 @@ export const {
   setActiveHouse,
   addHouse,
   setAvailableHouses,
+  setHouses,
 } = authSlice.actions;
 
 export default authSlice.reducer;

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Kitchy.API.Hubs;
 using Kitchy.Core.DTOs;
+using Kitchy.Core.Interfaces;
 using Kitchy.Services.Interfaces;
 
 namespace Kitchy.API.Controllers
@@ -17,11 +18,14 @@ namespace Kitchy.API.Controllers
     {
         private readonly IOcrService _ocrService;
         private readonly IHubContext<KitchyHub, IKitchyClient> _hubContext;
+        private readonly IHouseRepository _houseRepo;
 
         public OcrController(
             IOcrService ocrService,
-            IHubContext<KitchyHub, IKitchyClient> hubContext)
+            IHubContext<KitchyHub, IKitchyClient> hubContext,
+            IHouseRepository houseRepo)
         {
+            _houseRepo = houseRepo;
             _ocrService = ocrService;
             _hubContext = hubContext;
         }
@@ -38,7 +42,7 @@ namespace Kitchy.API.Controllers
             [FromQuery] Guid houseId,
             [FromBody] BatchConfirmOcrRequest request)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var savedItems = await _ocrService.BatchConfirmOcrAsync(houseId, CurrentUserId, request.Products);
 

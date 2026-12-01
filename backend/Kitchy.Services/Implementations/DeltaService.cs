@@ -28,7 +28,7 @@ namespace Kitchy.Services.Implementations
         public async Task<RecipeDeltaCalculationDto> CalculateDeltaAsync(Guid houseId, Guid recipeId)
         {
             var recipe = await _recipeRepository.GetByIdAsync(recipeId);
-            if (recipe == null)
+            if (recipe == null || !recipe.IsReadableBy(houseId))
             {
                 throw new KeyNotFoundException($"Recipe with ID {recipeId} not found.");
             }

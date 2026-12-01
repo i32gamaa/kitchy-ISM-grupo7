@@ -16,6 +16,7 @@ import { Colors, Typography } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { setCurrentTab, setPendingNfcRedirect } from '../store/hardwareSlice';
+import { bootstrapSessionData } from '../services/sessionBootstrap';
 import { ApiService, AuthApiError } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { NfcService } from '../services/nfcService';
@@ -67,18 +68,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         })
       );
 
+      // Hogares e inventario reales del usuario (nunca los datos de demostración de Redux)
+      const houses = await bootstrapSessionData(dispatch, response.defaultHouseId);
+
       // Si el usuario escaneó una etiqueta NFC previamente estando deslogueado,
       // redirigir directamente a la Lista de la Compra y enfocar el input
       const pendingRedirect =
         pendingNfc || (await NfcService.getPendingRedirect());
 
       if (pendingRedirect) {
-        NfcService.handleRedirection(pendingRedirect, dispatch);
+        NfcService.handleRedirection(pendingRedirect, dispatch, houses);
         dispatch(setPendingNfcRedirect(null));
         await NfcService.clearPendingRedirect();
       } else {
-        // Por defecto, forzar destino en Dashboard (Inicio)
-        dispatch(setCurrentTab('home'));
+        // Sin hogar: Hogares (crear o unirse). Si tiene hogar: Dashboard (Inicio)
+        dispatch(setCurrentTab(houses.length === 0 ? 'houses' : 'home'));
       }
       onLoginSuccess();
     } catch (error) {

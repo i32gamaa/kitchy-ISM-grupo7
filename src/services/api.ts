@@ -27,6 +27,15 @@ export class AuthApiError extends Error {
   }
 }
 
+export class HouseApiError extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'HouseApiError';
+    this.status = status;
+  }
+}
+
 export interface AuthApiResponse {
   token: string;
   userId: string;
@@ -34,30 +43,6 @@ export interface AuthApiResponse {
   fullName: string;
   defaultHouseId?: string;
 }
-
-// Catálogos mock para aislamiento multihogar en modo offline/desarrollo
-const DEFAULT_HOUSES: House[] = [
-  {
-    id: 'a0000000-0000-0000-0000-000000000001',
-    name: 'Piso Ciudad Jardín',
-    address: 'Calle Gran Vía Parque, Córdoba',
-    latitude: 37.8847,
-    longitude: -4.7892,
-    inviteCode: 'UCO2026',
-    joinCode: 'UCO2026',
-    memberCount: 3,
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000002',
-    name: 'Casa Moriles',
-    address: 'Calle Bodegas, Moriles',
-    latitude: 37.4332,
-    longitude: -4.6111,
-    inviteCode: 'MORILES26',
-    joinCode: 'MORILES26',
-    memberCount: 2,
-  },
-];
 
 const HOUSE_MORILES_INVENTORY: InventoryItem[] = [
   {
@@ -243,6 +228,10 @@ export class ApiService {
   static async logout(): Promise<void> {
     await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
     await AsyncStorage.removeItem(USER_INFO_KEY);
+    // Las cachés son del usuario que cierra sesión: no deben verse desde otra cuenta en el mismo dispositivo.
+    await AsyncStorage.removeItem(HOUSES_CACHE_KEY);
+    await AsyncStorage.removeItem(ACTIVE_HOUSE_KEY);
+    await AsyncStorage.removeItem(INVENTORY_CACHE_KEY);
   }
 
   static async getStoredSession(): Promise<AuthApiResponse | null> {
@@ -290,6 +279,23 @@ export class ApiService {
   // GESTIÓN MULTIHOGAR (ÉPICO MULTIHOGAR)
   // ==========================================
 
+  private static mapHouse(h: any, fallbackCode?: string, fallbackAddress?: string): House {
+    return {
+      id: h.id,
+      name: h.name,
+      address: h.address || fallbackAddress || 'Córdoba, España',
+      latitude: h.latitude,
+      longitude: h.longitude,
+      inviteCode: h.inviteCode || h.joinCode || fallbackCode || '',
+      joinCode: h.joinCode || h.inviteCode || fallbackCode || '',
+      memberCount: h.memberCount || 1,
+    };
+  }
+
+  /**
+   * Hogares del usuario autenticado. Una lista vacía es una respuesta válida (usuario sin hogar):
+   * jamás se sustituye por hogares de demostración. Solo si no hay red se usa la caché del propio usuario.
+   */
   static async getHouses(): Promise<House[]> {
     try {
       const headers = await this.getAuthHeader();
@@ -300,136 +306,84 @@ export class ApiService {
 
       if (response.ok) {
         const data = await response.json();
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped: House[] = data.map((h: any) => ({
-            id: h.id,
-            name: h.name,
-            address: h.address || 'Córdoba, España',
-            latitude: h.latitude,
-            longitude: h.longitude,
-            inviteCode: h.inviteCode || h.joinCode,
-            joinCode: h.joinCode || h.inviteCode,
-            memberCount: h.memberCount || 1,
-          }));
+        if (Array.isArray(data)) {
+          const mapped: House[] = data.map((h: any) => this.mapHouse(h));
           await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify(mapped));
           return mapped;
         }
       }
     } catch {
-      // Fallback offline
-    }
-
-    const cached = await AsyncStorage.getItem(HOUSES_CACHE_KEY);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-    return DEFAULT_HOUSES;
-  }
-
-  static async createHouse(name: string, address?: string): Promise<House> {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = '';
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
+      // Sin red: caché local del usuario
     }
 
     try {
-      const headers = await this.getAuthHeader();
-      const response = await fetch(`${API_BASE_URL}/api/houses/create`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ name, address }),
-      });
-
-      if (response.ok) {
-        const h = await response.json();
-        const created: House = {
-          id: h.id,
-          name: h.name,
-          address: h.address || address || 'Córdoba, España',
-          latitude: h.latitude,
-          longitude: h.longitude,
-          inviteCode: h.inviteCode || h.joinCode || code,
-          joinCode: h.joinCode || h.inviteCode || code,
-          memberCount: h.memberCount || 1,
-        };
-        const current = await this.getHouses();
-        await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, created]));
-        return created;
+      const cached = await AsyncStorage.getItem(HOUSES_CACHE_KEY);
+      if (cached) {
+        return JSON.parse(cached);
       }
     } catch {
-      // Fallback offline
+      // Caché ilegible
+    }
+    return [];
+  }
+
+  private static async houseRequest(
+    path: '/api/houses/create' | '/api/houses/join',
+    body: Record<string, string | undefined>,
+    errorByStatus: Record<number, string>
+  ): Promise<any> {
+    let response: Response;
+    try {
+      const headers = await this.getAuthHeader();
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new HouseApiError('No se pudo conectar con el servidor. Inténtalo de nuevo.');
     }
 
-    const newHouse: House = {
-      id: `house-${Date.now()}`,
-      name,
-      address: address || 'Córdoba, España',
-      latitude: 37.888,
-      longitude: -4.779,
-      inviteCode: code,
-      joinCode: code,
-      memberCount: 1,
-    };
+    if (!response.ok) {
+      throw new HouseApiError(
+        errorByStatus[response.status] || 'El servidor no pudo completar la operación.',
+        response.status
+      );
+    }
+    return response.json();
+  }
+
+  static async createHouse(name: string, address?: string): Promise<House> {
+    const h = await this.houseRequest(
+      '/api/houses/create',
+      { name, address },
+      { 400: 'El nombre del hogar no es válido.', 401: 'Tu sesión ha caducado. Inicia sesión de nuevo.' }
+    );
+    const created = this.mapHouse(h, undefined, address);
     const current = await this.getHouses();
-    await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, newHouse]));
-    return newHouse;
+    if (!current.some((x) => x.id === created.id)) {
+      await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, created]));
+    }
+    return created;
   }
 
   static async joinHouse(rawCode: string): Promise<House> {
     const cleanCode = rawCode.replace(/^.*\/join\//i, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-
-    try {
-      const headers = await this.getAuthHeader();
-      const response = await fetch(`${API_BASE_URL}/api/houses/join`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ joinCode: cleanCode }),
-      });
-
-      if (response.ok) {
-        const h = await response.json();
-        const joined: House = {
-          id: h.id,
-          name: h.name,
-          address: h.address,
-          latitude: h.latitude,
-          longitude: h.longitude,
-          inviteCode: h.inviteCode || cleanCode,
-          joinCode: h.joinCode || cleanCode,
-          memberCount: h.memberCount || 2,
-        };
-        const current = await this.getHouses();
-        if (!current.some((x) => x.id === joined.id)) {
-          await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, joined]));
-        }
-        return joined;
+    const h = await this.houseRequest(
+      '/api/houses/join',
+      { joinCode: cleanCode },
+      {
+        400: 'Introduce un código de invitación válido.',
+        401: 'Tu sesión ha caducado. Inicia sesión de nuevo.',
+        404: 'No existe ningún hogar con ese código.',
       }
-    } catch {
-      // Fallback offline
-    }
-
-    // Fallback reconocible para códigos conocidos o dinámicos
-    let found = DEFAULT_HOUSES.find(
-      (h) => h.inviteCode.toUpperCase() === cleanCode || (h.joinCode && h.joinCode.toUpperCase() === cleanCode)
     );
-
-    if (!found) {
-      found = {
-        id: `house-joined-${Date.now()}`,
-        name: `Hogar ${cleanCode}`,
-        address: 'Córdoba Centro',
-        inviteCode: cleanCode,
-        joinCode: cleanCode,
-        memberCount: 2,
-      };
-    }
-
+    const joined = this.mapHouse(h, cleanCode);
     const current = await this.getHouses();
-    if (!current.some((x) => x.id === found!.id)) {
-      await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, found]));
+    if (!current.some((x) => x.id === joined.id)) {
+      await AsyncStorage.setItem(HOUSES_CACHE_KEY, JSON.stringify([...current, joined]));
     }
-    return found;
+    return joined;
   }
 
   static async getInventory(houseId: string): Promise<InventoryItem[]> {

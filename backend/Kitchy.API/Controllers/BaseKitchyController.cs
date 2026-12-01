@@ -16,32 +16,14 @@ namespace Kitchy.API.Controllers
             ?? string.Empty; // sin identidad => ninguna comprobación de hogar pasa (403), nunca se suplanta a otro usuario
 
         /// <summary>
-        /// Blindaje de Seguridad RLS: Verifica que el usuario autenticado pertenece
-        /// explícitamente al hogar solicitado en la tabla relacional user_houses.
+        /// Blindaje de Seguridad RLS: verifica en base de datos (user_houses) que el usuario autenticado
+        /// pertenece al hogar solicitado. No se confia en los claims "house_id" del JWT: quedan obsoletos en cuanto
+        /// el usuario crea, se une a o abandona un hogar (el token vive 30 dias), y darian 403 o accesos indebidos.
         /// </summary>
         protected async Task<bool> ValidateHouseAccessAsync(IHouseRepository houseRepo, Guid houseId)
         {
-            // 1. Verificación de claims en el token JWT si están inyectados
-            var houseClaims = User.FindAll("house_id").Select(c => c.Value).ToList();
-            if (houseClaims.Count > 0 && houseClaims.Contains(houseId.ToString()))
-            {
-                return true;
-            }
-
-            // 2. Consulta estricta en base de datos (user_houses)
-            if (houseRepo != null)
-            {
-                var isMember = await houseRepo.IsUserInHouseAsync(CurrentUserId, houseId);
-                return isMember;
-            }
-
-            return false;
-        }
-
-        protected bool ValidateHouseAccess(Guid houseId)
-        {
-            var houseClaims = User.FindAll("house_id").Select(c => c.Value).ToList();
-            return houseClaims.Contains(houseId.ToString());
+            if (houseRepo == null || string.IsNullOrEmpty(CurrentUserId)) return false;
+            return await houseRepo.IsUserInHouseAsync(CurrentUserId, houseId);
         }
     }
 }

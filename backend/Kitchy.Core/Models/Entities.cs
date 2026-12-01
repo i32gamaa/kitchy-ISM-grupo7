@@ -288,6 +288,17 @@ namespace Kitchy.Core.Models
         [Column("house_id")]
         public Guid? HouseId { get; set; }
 
+        /// <summary>
+        /// Una receta es visible para un hogar si es global (HouseId nulo: catalogo del sistema) o si pertenece a el.
+        /// </summary>
+        public bool IsReadableBy(Guid houseId) => HouseId == null || HouseId == houseId;
+
+        /// <summary>
+        /// Solo se puede modificar una receta propia del hogar; las globales son de solo lectura porque
+        /// modificarlas alteraria lo que ven todos los demas hogares.
+        /// </summary>
+        public bool IsWritableBy(Guid houseId) => HouseId == houseId;
+
         [ForeignKey(nameof(HouseId))]
         public House? House { get; set; }
 

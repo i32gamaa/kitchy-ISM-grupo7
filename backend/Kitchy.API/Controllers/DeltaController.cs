@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Kitchy.API.Hubs;
 using Kitchy.Core.DTOs;
+using Kitchy.Core.Interfaces;
 using Kitchy.Services.Interfaces;
 
 namespace Kitchy.API.Controllers
@@ -16,11 +17,14 @@ namespace Kitchy.API.Controllers
     {
         private readonly IDeltaService _deltaService;
         private readonly IHubContext<KitchyHub, IKitchyClient> _hubContext;
+        private readonly IHouseRepository _houseRepo;
 
         public DeltaController(
             IDeltaService deltaService,
-            IHubContext<KitchyHub, IKitchyClient> hubContext)
+            IHubContext<KitchyHub, IKitchyClient> hubContext,
+            IHouseRepository houseRepo)
         {
+            _houseRepo = houseRepo;
             _deltaService = deltaService;
             _hubContext = hubContext;
         }
@@ -30,7 +34,7 @@ namespace Kitchy.API.Controllers
             [FromQuery] Guid houseId,
             [FromQuery] Guid recipeId)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             try
             {
@@ -48,7 +52,7 @@ namespace Kitchy.API.Controllers
             [FromQuery] Guid houseId,
             [FromBody] SendDeltaToShoppingListRequest request)
         {
-            if (!ValidateHouseAccess(houseId)) return Forbid();
+            if (!await ValidateHouseAccessAsync(_houseRepo, houseId)) return Forbid();
 
             var response = await _deltaService.SendDeltaToShoppingListAsync(houseId, CurrentUserId, request);
 

@@ -89,20 +89,11 @@ namespace Kitchy.Services.Implementations
                 throw new UnauthorizedAccessException("Credenciales incorrectas. Verifique su email o contraseña.");
             }
 
+            // Solo los hogares reales del usuario. Antes, quien no tenia ninguno se anadia al hogar demo
+            // compartido, mezclando los datos de todos los usuarios nuevos.
             var userHouses = await _houseRepo.GetHousesForUserAsync(user.Id);
             var houseIds = userHouses.Select(h => h.Id).ToList();
-
-            Guid? defaultHouseId = houseIds.FirstOrDefault();
-            if (!defaultHouseId.HasValue)
-            {
-                var demoHouse = await _houseRepo.GetByIdAsync(Guid.Parse("a0000000-0000-0000-0000-000000000001"));
-                if (demoHouse != null)
-                {
-                    await _houseRepo.AddUserToHouseAsync(user.Id, demoHouse.Id, "Member");
-                    defaultHouseId = demoHouse.Id;
-                    houseIds.Add(demoHouse.Id);
-                }
-            }
+            Guid? defaultHouseId = houseIds.Count > 0 ? houseIds[0] : null;
 
             var token = GenerateJwtToken(user.Id, user.Email, user.FullName, houseIds);
 
@@ -156,17 +147,15 @@ namespace Kitchy.Services.Implementations
 
             await _userRepo.CreateAsync(newUser);
 
-            var demoHouseId = Guid.Parse("a0000000-0000-0000-0000-000000000001");
-            await _houseRepo.AddUserToHouseAsync(userId, demoHouseId, "Member");
-
-            var token = GenerateJwtToken(userId, cleanEmail, cleanFullName, new List<Guid> { demoHouseId });
+            // El usuario nuevo empieza sin hogar: debe crear uno o unirse con un codigo de invitacion.
+            var token = GenerateJwtToken(userId, cleanEmail, cleanFullName, new List<Guid>());
 
             return new AuthResponse(
                 Token: token,
                 UserId: userId,
                 Email: cleanEmail,
                 FullName: cleanFullName,
-                DefaultHouseId: demoHouseId
+                DefaultHouseId: null
             );
         }
 

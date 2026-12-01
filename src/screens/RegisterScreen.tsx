@@ -16,6 +16,7 @@ import {
 import { Colors, Typography } from '../theme';
 import { useAppDispatch } from '../store';
 import { setCredentials } from '../store/authSlice';
+import { bootstrapSessionData } from '../services/sessionBootstrap';
 import { ApiService, AuthApiError } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
 
@@ -85,9 +86,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           defaultHouseId: response.defaultHouseId,
         })
       );
+      // Cuenta nueva = sin hogar: se limpian los datos de demostración y se invita a crear o unirse a uno
+      await bootstrapSessionData(dispatch, response.defaultHouseId);
       KitchyAlert.show(
         '¡Registro completado!',
-        `Bienvenido a Kitchy, ${response.fullName}. Tu cuenta está lista para usarse.`
+        `Bienvenido a Kitchy, ${response.fullName}. Crea tu hogar o únete a uno con un código de invitación.`
       );
       onRegisterSuccess();
     } catch (error) {

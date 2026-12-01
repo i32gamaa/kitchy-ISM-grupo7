@@ -230,12 +230,17 @@ namespace Kitchy.Tests
                 mockSocialService.Object
             );
 
+            // El acceso al hogar se valida en base de datos (user_houses), no en claims del token.
+            var mockHouseRepo = new Mock<IHouseRepository>();
+            mockHouseRepo.Setup(h => h.IsUserInHouseAsync(_userId, _houseId)).ReturnsAsync(true);
+
             var controller = new RecipesController(
                 recipeService,
                 mockGeminiService.Object,
                 mockInventoryRepo.Object,
                 mockSocialService.Object,
-                mockUserRepo.Object
+                mockUserRepo.Object,
+                mockHouseRepo.Object
             );
 
             // Simular usuario autenticado en el contexto de controller

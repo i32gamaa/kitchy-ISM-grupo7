@@ -44,7 +44,7 @@ namespace Kitchy.Services.Interfaces
         Task<RecipeDto?> GetRecipeByIdAsync(Guid recipeId, Guid houseId, string? userId = null);
         Task<RecipeDto> CreateRecipeAsync(Guid houseId, string userId, CreateRecipeDto dto);
         Task<RecipeDto?> UpdateRecipeAsync(Guid recipeId, Guid houseId, string userId, UpdateRecipeDto dto);
-        Task<bool> ToggleFavoriteAsync(Guid recipeId, string userId);
+        Task<bool> ToggleFavoriteAsync(Guid recipeId, Guid houseId, string userId);
         Task<CompleteCookingResultDto> CompleteCookingAsync(Guid recipeId, Guid houseId, string userId, CompleteCookingRequestDto dto);
     }
 

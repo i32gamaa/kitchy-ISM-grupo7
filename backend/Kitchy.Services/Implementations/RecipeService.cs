@@ -73,7 +73,8 @@ namespace Kitchy.Services.Implementations
         public async Task<RecipeDto?> GetRecipeByIdAsync(Guid recipeId, Guid houseId, string? userId = null)
         {
             var recipe = await _recipeRepo.GetByIdAsync(recipeId);
-            if (recipe == null) return null;
+            // Receta de otro hogar => se trata como inexistente (no revela que existe).
+            if (recipe == null || !recipe.IsReadableBy(houseId)) return null;
 
             var inventory = await _inventoryRepo.GetByHouseAsync(houseId);
             var favoriteIds = !string.IsNullOrEmpty(userId)
@@ -123,7 +124,8 @@ namespace Kitchy.Services.Implementations
         public async Task<RecipeDto?> UpdateRecipeAsync(Guid recipeId, Guid houseId, string userId, UpdateRecipeDto dto)
         {
             var existing = await _recipeRepo.GetByIdAsync(recipeId);
-            if (existing == null) return null;
+            // Solo recetas propias del hogar: las globales y las de otros hogares no se pueden modificar.
+            if (existing == null || !existing.IsWritableBy(houseId)) return null;
 
             if (dto.Title != null) existing.Title = dto.Title;
             if (dto.Subtitle != null) existing.Subtitle = dto.Subtitle;
@@ -165,8 +167,14 @@ namespace Kitchy.Services.Implementations
             return MapToDto(updated, inventory, favoriteIds);
         }
 
-        public async Task<bool> ToggleFavoriteAsync(Guid recipeId, string userId)
+        public async Task<bool> ToggleFavoriteAsync(Guid recipeId, Guid houseId, string userId)
         {
+            var recipe = await _recipeRepo.GetByIdAsync(recipeId);
+            if (recipe == null || !recipe.IsReadableBy(houseId))
+            {
+                throw new KeyNotFoundException($"Receta con ID {recipeId} no encontrada.");
+            }
+
             return await _recipeRepo.ToggleFavoriteAsync(recipeId, userId);
         }
 
@@ -177,7 +185,7 @@ namespace Kitchy.Services.Implementations
             CompleteCookingRequestDto dto)
         {
             var recipe = await _recipeRepo.GetByIdAsync(recipeId);
-            if (recipe == null)
+            if (recipe == null || !recipe.IsReadableBy(houseId))
             {
                 throw new KeyNotFoundException($"Receta con ID {recipeId} no encontrada.");
             }

@@ -8,9 +8,17 @@ import { DashboardScreen } from '../src/screens/DashboardScreen';
 import { HousesScreen } from '../src/screens/HousesScreen';
 import { ApiService } from '../src/services/api';
 
+const okJson = (body: any) => ({ ok: true, status: 200, json: async () => body });
+
 describe('MultiHouse Flow & Data Isolation (Épico Multihogar)', () => {
+  const originalFetch = (globalThis as any).fetch;
+
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    (globalThis as any).fetch = originalFetch;
   });
 
   test('Dashboard displays active house and switches to another house with inventory reload', async () => {
@@ -56,6 +64,17 @@ describe('MultiHouse Flow & Data Isolation (Épico Multihogar)', () => {
     expect(headerTexts.some((txt: any) => typeof txt === 'string' && txt.includes('Gestión Multihogar'))).toBe(true);
 
     // Crear un nuevo hogar mediante ApiService
+    // El hogar lo crea el backend (ya no se fabrican hogares locales con ids que el servidor no conoce)
+    (globalThis as any).fetch = jest.fn().mockResolvedValue(
+      okJson({
+        id: 'b1111111-1111-1111-1111-111111111111',
+        name: 'Piso Estudiantes UCO',
+        address: 'Avenida Menéndez Pidal, Córdoba',
+        inviteCode: 'K7M3QX',
+        joinCode: 'K7M3QX',
+        memberCount: 1,
+      })
+    );
     let newHouse: any;
     await ReactTestRenderer.act(async () => {
       newHouse = await ApiService.createHouse('Piso Estudiantes UCO', 'Avenida Menéndez Pidal, Córdoba');
@@ -71,6 +90,15 @@ describe('MultiHouse Flow & Data Isolation (Épico Multihogar)', () => {
   });
 
   test('Joining a house with 6-digit code or QR links user and synchronizes inventory', async () => {
+    (globalThis as any).fetch = jest.fn().mockResolvedValue(
+      okJson({
+        id: 'a0000000-0000-0000-0000-000000000001',
+        name: 'Piso Ciudad Jardín',
+        inviteCode: 'UCO2026',
+        joinCode: 'UCO2026',
+        memberCount: 3,
+      })
+    );
     let joinedHouse: any;
     await ReactTestRenderer.act(async () => {
       joinedHouse = await ApiService.joinHouse('UCO2026');
