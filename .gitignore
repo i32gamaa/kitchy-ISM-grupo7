@@ -92,3 +92,6 @@ appsettings.Development.json
 *.pdb
 *.user
 *.suo
+
+# Bundle JS generado (lo produce Gradle en builds release; en debug se sirve desde Metro)
+android/app/src/main/assets/index.android.bundle
