@@ -16,7 +16,7 @@ import { HapticFeedback } from '../services/haptics';
 import { determineCategory } from '../utils/inventoryGrouping';
 import { formatPantryQuantity } from '../utils/quantityFormatter';
 import { CalendarPickerModal } from './CalendarPickerModal';
-import { getProductImageUrl } from '../screens/ScannerScreen';
+import { getProductImageUrl } from '../utils/receiptOcrParser';
 
 export const AVAILABLE_CATEGORIES = [
   'Carne',

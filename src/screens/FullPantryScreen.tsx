@@ -26,7 +26,7 @@ import { VectorIcon } from '../components/VectorIcon';
 import { SwipeablePantryRow } from '../components/SwipeablePantryRow';
 import { ProductDetailSheet } from '../components/ProductDetailSheet';
 import { ProductDepletedModal } from '../components/ProductDepletedModal';
-import { getProductImageUrl } from './ScannerScreen';
+import { getProductImageUrl } from '../utils/receiptOcrParser';
 import { KitchyApiClient } from '../services/kitchyApi';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { HapticFeedback } from '../services/haptics';

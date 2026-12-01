@@ -13,7 +13,7 @@ import { InventoryItem } from '../types';
 import { VectorIcon } from './VectorIcon';
 import { HapticFeedback } from '../services/haptics';
 import { formatPantryQuantity } from '../utils/quantityFormatter';
-import { getProductImageUrl } from '../screens/ScannerScreen';
+import { getProductImageUrl } from '../utils/receiptOcrParser';
 
 interface SwipeablePantryRowProps {
   item: InventoryItem;

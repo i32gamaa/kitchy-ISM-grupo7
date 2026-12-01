@@ -32,7 +32,7 @@ import { KitchyApiClient } from '../services/kitchyApi';
 import { HapticFeedback } from '../services/haptics';
 import { determineCategory } from '../utils/inventoryGrouping';
 import { formatPantryQuantity } from '../utils/quantityFormatter';
-import { getProductImageUrl } from './ScannerScreen';
+import { getProductImageUrl } from '../utils/receiptOcrParser';
 import { SocialCollaborationService } from '../services/socialCollaborationService';
 
 export const DashboardScreen: React.FC = () => {
