@@ -17,6 +17,35 @@ const normalize = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+export interface TtsVoice {
+  id: string;
+  name?: string;
+  language?: string;
+  quality?: number;
+  latency?: number;
+  networkConnectionRequired?: boolean;
+  notInstalled?: boolean;
+}
+
+/**
+ * Elige la voz en español más natural entre las instaladas: prioriza es-ES, después la calidad declarada por el
+ * motor (las voces neuronales de Google tienen la más alta) y, a igualdad, las que no necesitan internet.
+ */
+export function pickBestSpanishVoice(
+  voices: TtsVoice[] | null | undefined,
+): TtsVoice | null {
+  const candidates = (voices || []).filter(
+    v =>
+      !!v && !!v.id && !v.notInstalled && /^es([-_]|$)/i.test(v.language || ''),
+  );
+  if (candidates.length === 0) return null;
+  const score = (v: TtsVoice) =>
+    (/^es[-_]ES$/i.test(v.language || '') ? 1000 : 0) +
+    (v.quality ?? 0) +
+    (v.networkConnectionRequired ? 0 : 1);
+  return [...candidates].sort((a, b) => score(b) - score(a))[0];
+}
+
 export class SpeechSynthesisService {
   private static isSpeaking = false;
   private static ttsModule: any = null;
@@ -24,6 +53,8 @@ export class SpeechSynthesisService {
   private static currentText = '';
   private static onDone: DoneCallback | null = null;
   private static fallbackTimer: any = null;
+  private static ready: Promise<void> | null = null;
+  private static isReady = false;
 
   private static finish() {
     this.isSpeaking = false;
@@ -36,6 +67,48 @@ export class SpeechSynthesisService {
     if (cb) cb();
   }
 
+  /**
+   * Prepara el motor: usa el de Google si está instalado (sus voces son mucho más naturales que las de fabricante,
+   * p. ej. Xiaomi), fija español de España y elige la mejor voz disponible. Todo es opcional: si algo falla se
+   * mantiene la voz por defecto del dispositivo.
+   */
+  private static async configure(Tts: any): Promise<void> {
+    await Tts.getInitStatus?.();
+
+    try {
+      const engines = await Tts.engines?.();
+      if (
+        Array.isArray(engines) &&
+        engines.some((e: any) => e?.name === 'com.google.android.tts')
+      ) {
+        await Tts.setDefaultEngine?.('com.google.android.tts');
+        await Tts.getInitStatus?.();
+      }
+    } catch {
+      // motor por defecto
+    }
+
+    try {
+      await Tts.setDefaultLanguage?.('es-ES');
+    } catch {
+      // idioma por defecto
+    }
+
+    try {
+      const best = pickBestSpanishVoice(await Tts.voices?.());
+      if (best) await Tts.setDefaultVoice?.(best.id);
+    } catch {
+      // voz por defecto
+    }
+
+    try {
+      Tts.setDefaultRate?.(0.5);
+      Tts.setDefaultPitch?.(1.0);
+    } catch {
+      // ajustes por defecto
+    }
+  }
+
   private static init() {
     if (this.isInitialized) return;
     this.isInitialized = true;
@@ -46,13 +119,12 @@ export class SpeechSynthesisService {
       if (Tts && typeof Tts.speak === 'function') {
         this.ttsModule = Tts;
         // Si el dispositivo no tiene motor TTS instalado, se desactiva y se usa el fallback
-        Promise.resolve(Tts.getInitStatus?.())
-          .then(() => {
-            Tts.setDefaultLanguage?.('es-ES')?.catch?.(() => {});
-            Tts.setDefaultRate?.(0.5);
-          })
+        this.ready = this.configure(Tts)
           .catch(() => {
             this.ttsModule = null;
+          })
+          .then(() => {
+            this.isReady = true;
           });
         Tts.addEventListener?.('tts-finish', () => this.finish());
         Tts.addEventListener?.('tts-cancel', () => this.finish());
@@ -81,6 +153,20 @@ export class SpeechSynthesisService {
     this.currentText = text;
     this.onDone = onDone ?? null;
 
+    if (this.ready && !this.isReady) {
+      // Primera lectura: se espera a que el motor y la voz estén configurados
+      const pending = text;
+      this.ready.then(() => {
+        if (this.isSpeaking && this.currentText === pending)
+          this.startSpeaking(pending);
+      });
+      return;
+    }
+
+    this.startSpeaking(text);
+  }
+
+  private static startSpeaking(text: string) {
     if (this.ttsModule) {
       try {
         const result = this.ttsModule.speak(text);

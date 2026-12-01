@@ -1,6 +1,6 @@
 import NfcManager from 'react-native-nfc-manager';
 import Tts from 'react-native-tts';
-import { SpeechSynthesisService } from '../src/services/speechSynthesisService';
+import { SpeechSynthesisService, pickBestSpanishVoice } from '../src/services/speechSynthesisService';
 import { NfcService } from '../src/services/nfcService';
 
 const ttsHandlers = () => {
@@ -10,9 +10,12 @@ const ttsHandlers = () => {
 };
 
 describe('SpeechSynthesisService con react-native-tts', () => {
-  test('habla con el motor nativo y avisa al terminar con el evento tts-finish', () => {
+  const flush = () => new Promise<void>((r) => setTimeout(() => r(), 0));
+
+  test('habla con el motor nativo y avisa al terminar con el evento tts-finish', async () => {
     const done = jest.fn();
     SpeechSynthesisService.speak('Pica la cebolla en dados', done);
+    await flush(); // la primera lectura espera a configurar motor y voz
 
     expect(Tts.speak).toHaveBeenCalledWith('Pica la cebolla en dados');
     expect(SpeechSynthesisService.getStatus()).toBe(true);
@@ -24,9 +27,10 @@ describe('SpeechSynthesisService con react-native-tts', () => {
     expect(SpeechSynthesisService.getStatus()).toBe(false);
   });
 
-  test('stop() cancela y avisa una sola vez', () => {
+  test('stop() cancela y avisa una sola vez', async () => {
     const done = jest.fn();
     SpeechSynthesisService.speak('Remueve la salsa despacio', done);
+    await flush();
     SpeechSynthesisService.stop();
     ttsHandlers().cancel();
 
@@ -34,14 +38,45 @@ describe('SpeechSynthesisService con react-native-tts', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  test('isEcho: reconoce su propia voz pero no un comando del usuario', () => {
+  test('isEcho: reconoce su propia voz pero no un comando del usuario', async () => {
     SpeechSynthesisService.speak('Pica la cebolla en dados pequeños y sofríe cinco minutos');
+    await flush();
 
     expect(SpeechSynthesisService.isEcho('cebolla en dados pequeños')).toBe(true);
     expect(SpeechSynthesisService.isEcho('siguiente paso')).toBe(false);
 
     SpeechSynthesisService.stop();
     expect(SpeechSynthesisService.isEcho('cebolla en dados pequeños')).toBe(false);
+  });
+});
+
+describe('pickBestSpanishVoice: voz más natural', () => {
+  const v = (id: string, language: string, quality: number, net = false, notInstalled = false) => ({
+    id, language, quality, networkConnectionRequired: net, notInstalled,
+  });
+
+  test('prefiere es-ES de mayor calidad (neuronal) sobre la básica', () => {
+    const best = pickBestSpanishVoice([
+      v('es-es-x-basic-local', 'es-ES', 300),
+      v('es-es-x-neural-network', 'es-ES', 500, true),
+      v('en-us-x-sfg-local', 'en-US', 500),
+    ]);
+    expect(best?.id).toBe('es-es-x-neural-network');
+  });
+
+  test('ignora las voces no instaladas y los idiomas que no son español', () => {
+    const best = pickBestSpanishVoice([v('es-es-x-hd', 'es-ES', 500, false, true), v('fr-fr', 'fr-FR', 500), v('es-es-x-ok', 'es-ES', 300)]);
+    expect(best?.id).toBe('es-es-x-ok');
+  });
+
+  test('a igual calidad prefiere la que no necesita internet y acepta es-MX si no hay es-ES', () => {
+    expect(pickBestSpanishVoice([v('a', 'es-ES', 400, true), v('b', 'es-ES', 400, false)])?.id).toBe('b');
+    expect(pickBestSpanishVoice([v('mx', 'es-MX', 400)])?.id).toBe('mx');
+  });
+
+  test('sin voces en español devuelve null', () => {
+    expect(pickBestSpanishVoice([v('en', 'en-US', 400)])).toBeNull();
+    expect(pickBestSpanishVoice(undefined)).toBeNull();
   });
 });
 
