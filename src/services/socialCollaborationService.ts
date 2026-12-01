@@ -1,5 +1,4 @@
 import * as signalR from '@microsoft/signalr';
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { store } from '../store';
 import {
@@ -7,6 +6,7 @@ import {
   addMessageOptimistic,
   confirmMessageSent,
   setMembers,
+  setMessages,
   updateOnlinePresence,
 } from '../store/houseSocialSlice';
 import {
@@ -14,20 +14,32 @@ import {
   consumeProductOptimistic,
 } from '../store/inventorySlice';
 import { HouseMember, HouseMessage, InventoryDelta, Recipe } from '../types';
-import { AUTH_TOKEN_KEY } from './api';
-
-const API_BASE_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:5066' : 'http://localhost:5066';
+import { AUTH_TOKEN_KEY, API_BASE_URL } from './api';
 
 export class SocialCollaborationService {
   private static connection: signalR.HubConnection | null = null;
   private static currentHouseId: string | null = null;
-  private static isConnecting = false;
+  private static connecting: Promise<boolean> | null = null;
+  private static connectingHouseId: string | null = null;
 
   public static async initConnection(houseId: string): Promise<boolean> {
     if (this.currentHouseId === houseId && this.connection?.state === signalR.HubConnectionState.Connected) {
       return true;
     }
+
+    // Evita conexiones concurrentes para el mismo hogar (pantalla de chat + redirección NFC a la vez)
+    if (this.connecting && this.connectingHouseId === houseId) {
+      return this.connecting;
+    }
+    this.connectingHouseId = houseId;
+    this.connecting = this.openConnection(houseId).finally(() => {
+      this.connecting = null;
+      this.connectingHouseId = null;
+    });
+    return this.connecting;
+  }
+
+  private static async openConnection(houseId: string): Promise<boolean> {
 
     if (this.connection) {
       try {
@@ -41,11 +53,10 @@ export class SocialCollaborationService {
     this.currentHouseId = houseId;
 
     try {
-      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-
       this.connection = new signalR.HubConnectionBuilder()
         .withUrl(`${API_BASE_URL}/hubs/house-collaboration`, {
-          accessTokenFactory: () => token || '',
+          // Se lee en cada (re)conexión: un token capturado una sola vez caduca o queda obsoleto tras un nuevo login
+          accessTokenFactory: async () => (await AsyncStorage.getItem(AUTH_TOKEN_KEY)) || '',
           skipNegotiation: false,
           transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
         })
@@ -389,8 +400,16 @@ export class SocialCollaborationService {
         },
       });
       if (response.ok) {
-        const messages: HouseMessage[] = await response.json();
-        return messages;
+        const serverMessages: HouseMessage[] = await response.json();
+        // Se conservan solo los mensajes optimistas aún sin confirmar DEL MISMO hogar; el resto lo sustituye el historial
+        const pending = store
+          .getState()
+          .houseSocial.messages.filter(
+            (m) => m.houseId === houseId && m.status === 'sending' && !serverMessages.some((s) => s.id === m.id)
+          );
+        const merged = [...serverMessages.map((m) => ({ ...m, status: 'sent' as const })), ...pending];
+        store.dispatch(setMessages(merged));
+        return merged;
       }
     } catch {
       // Fallback

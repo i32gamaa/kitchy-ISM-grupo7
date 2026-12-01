@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { House, InventoryItem } from '../types';
+import { House, InventoryItem, ShoppingItem } from '../types';
 
-const API_BASE_URL =
+// Única fuente de la URL del backend (10.0.2.2 solo existe en el emulador de Android).
+export const API_BASE_URL =
   Platform.OS === 'android' ? 'http://10.0.2.2:5066' : 'http://localhost:5066';
 
 export const AUTH_TOKEN_KEY = '@kitchy_jwt_token';
@@ -93,7 +94,7 @@ const HOUSE_MORILES_INVENTORY: InventoryItem[] = [
 ];
 
 export class ApiService {
-  private static async getAuthHeader(): Promise<Record<string, string>> {
+  static async getAuthHeader(): Promise<Record<string, string>> {
     const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
     return token
       ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
@@ -492,6 +493,109 @@ export class ApiService {
       { userId: 'JP', fullName: 'José Pablo', role: 'Miembro', isOnline: true },
       { userId: 'David', fullName: 'David', role: 'Miembro', isOnline: true },
     ];
+  }
+
+  // ==========================================
+  // LISTA DE LA COMPRA COLABORATIVA
+  // ==========================================
+
+  private static mapShoppingItem(d: any): ShoppingItem {
+    return {
+      id: d.id,
+      houseId: d.houseId,
+      masterProductId: d.masterProductId ?? undefined,
+      name: d.name,
+      quantity: Number(d.quantity),
+      unit: d.unit,
+      isChecked: !!d.isChecked,
+      source: d.source || 'Manual',
+      addedByUserId: d.addedByUserId,
+      assignedToUserId: d.assignedToUserId ?? undefined,
+      createdAt: d.createdAt,
+      imageUrl: d.imageUrl ?? undefined,
+    };
+  }
+
+  /** Lista del hogar, o null si no se pudo obtener (para distinguir "vacía" de "sin conexión"). */
+  static async getShoppingList(houseId: string): Promise<ShoppingItem[] | null> {
+    try {
+      const headers = await this.getAuthHeader();
+      const response = await fetch(`${API_BASE_URL}/api/shoppinglist?houseId=${encodeURIComponent(houseId)}`, {
+        method: 'GET',
+        headers,
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (Array.isArray(data)) return data.map((d) => this.mapShoppingItem(d));
+      }
+    } catch {
+      // Sin red
+    }
+    return null;
+  }
+
+  static async addShoppingItem(houseId: string, item: ShoppingItem): Promise<ShoppingItem | null> {
+    try {
+      const headers = await this.getAuthHeader();
+      const response = await fetch(`${API_BASE_URL}/api/shoppinglist?houseId=${encodeURIComponent(houseId)}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          source: item.source || 'Manual',
+          masterProductId: item.masterProductId ?? null,
+        }),
+      });
+      if (response.ok) return this.mapShoppingItem(await response.json());
+    } catch {
+      // Sin red
+    }
+    return null;
+  }
+
+  static async updateShoppingItem(
+    houseId: string,
+    id: string,
+    changes: { name?: string; quantity?: number; unit?: string; isChecked?: boolean }
+  ): Promise<boolean> {
+    try {
+      const headers = await this.getAuthHeader();
+      const response = await fetch(
+        `${API_BASE_URL}/api/shoppinglist/${encodeURIComponent(id)}?houseId=${encodeURIComponent(houseId)}`,
+        { method: 'PUT', headers, body: JSON.stringify(changes) }
+      );
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  static async deleteShoppingItem(houseId: string, id: string): Promise<boolean> {
+    try {
+      const headers = await this.getAuthHeader();
+      const response = await fetch(
+        `${API_BASE_URL}/api/shoppinglist/${encodeURIComponent(id)}?houseId=${encodeURIComponent(houseId)}`,
+        { method: 'DELETE', headers }
+      );
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  static async clearCheckedShoppingItems(houseId: string): Promise<boolean> {
+    try {
+      const headers = await this.getAuthHeader();
+      const response = await fetch(
+        `${API_BASE_URL}/api/shoppinglist/clear-checked?houseId=${encodeURIComponent(houseId)}`,
+        { method: 'POST', headers }
+      );
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   static async getShoppingListUrgency(houseId: string): Promise<{ isUrgent: boolean; urgentModeSource: string; urgentUpdatedAt: string | null; pendingCount: number } | null> {

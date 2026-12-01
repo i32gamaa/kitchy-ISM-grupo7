@@ -59,6 +59,12 @@ export const HouseSocialScreen: React.FC = () => {
 
   const flatListRef = useRef<FlatList<HouseMessage>>(null);
   const activeHouse = auth.activeHouse;
+
+  // El array del slice puede contener mensajes de varios hogares: solo se muestran los del hogar activo
+  const visibleMessages = React.useMemo(
+    () => socialState.messages.filter((m) => m.houseId === activeHouse.id),
+    [socialState.messages, activeHouse.id]
+  );
   const keyboardHeight = useRef(new Animated.Value(0)).current;
 
   // Marcar mensajes del hogar activo como leídos
@@ -319,7 +325,7 @@ export const HouseSocialScreen: React.FC = () => {
       );
     }
 
-    const isMine = item.senderId === auth.userId || item.senderId === 'aleja';
+    const isMine = item.senderId === auth.userId;
     const isVideo = item.messageType === 'VIDEO';
     const isImage = item.messageType === 'IMAGE';
 
@@ -559,7 +565,7 @@ export const HouseSocialScreen: React.FC = () => {
       >
         <FlatList
           ref={flatListRef}
-          data={socialState.messages}
+          data={visibleMessages}
           keyExtractor={(item) => item.id}
           renderItem={renderMessageItem}
           contentContainerStyle={styles.chatListContent}

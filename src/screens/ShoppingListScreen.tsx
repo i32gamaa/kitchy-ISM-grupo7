@@ -10,13 +10,8 @@ import {
 } from 'react-native';
 import { Colors, Typography } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
-import {
-  addShoppingItem,
-  toggleCheckItem,
-  removeShoppingItem,
-  clearCheckedItems,
-  toggleUrgencyManual,
-} from '../store/shoppingListSlice';
+import { toggleUrgencyManual } from '../store/shoppingListSlice';
+import { ShoppingListSync } from '../services/shoppingListSync';
 import { setRadarEnabled } from '../store/hardwareSlice';
 import { ShoppingItem } from '../types';
 import { KitchyAlert } from '../services/kitchyAlert';
@@ -60,6 +55,11 @@ export const ShoppingListScreen: React.FC = () => {
       dispatch(setRadarEnabled(enabled));
     });
   }, [dispatch]);
+
+  // Recarga la lista compartida del hogar (refleja lo que han añadido o marcado otros miembros)
+  useEffect(() => {
+    ShoppingListSync.load(dispatch, activeHouse?.id || '');
+  }, [dispatch, activeHouse?.id]);
 
   // Monitorización GPS reactiva en segundo plano: Vinculada a sesión, productos pendientes y switch
   useEffect(() => {
@@ -129,12 +129,12 @@ export const ShoppingListScreen: React.FC = () => {
       unit: 'ud',
       isChecked: false,
       source: 'Manual',
-      addedByUserId: auth.fullName || 'Alejandro',
+      addedByUserId: auth.userId,
       createdAt: new Date().toISOString(),
       category: determineCategory({ name }),
     };
 
-    dispatch(addShoppingItem(newItem));
+    ShoppingListSync.add(dispatch, activeHouse.id, newItem);
     setNewItemName('');
     HapticFeedback.selectionAsync();
   };
@@ -201,7 +201,7 @@ export const ShoppingListScreen: React.FC = () => {
 
         {completedItems.length > 0 && (
           <TouchableOpacity
-            onPress={() => dispatch(clearCheckedItems())}
+            onPress={() => ShoppingListSync.clearChecked(dispatch, activeHouse.id, completedItems)}
             style={styles.clearBtn}
           >
             <Text style={styles.clearBtnText}>Limpiar listos</Text>
@@ -372,7 +372,7 @@ export const ShoppingListScreen: React.FC = () => {
           <TouchableOpacity
             key={item.id}
             style={styles.itemRow}
-            onPress={() => dispatch(toggleCheckItem(item.id))}
+            onPress={() => ShoppingListSync.toggle(dispatch, activeHouse.id, item)}
             activeOpacity={0.7}
           >
             <View style={styles.itemLeft}>
@@ -388,7 +388,7 @@ export const ShoppingListScreen: React.FC = () => {
             </View>
 
             <TouchableOpacity
-              onPress={() => dispatch(removeShoppingItem(item.id))}
+              onPress={() => ShoppingListSync.remove(dispatch, activeHouse.id, item)}
               style={styles.deleteBtn}
             >
               <Text style={styles.deleteBtnText}>✕</Text>
@@ -406,7 +406,7 @@ export const ShoppingListScreen: React.FC = () => {
               <TouchableOpacity
                 key={item.id}
                 style={[styles.itemRow, styles.itemRowCompleted]}
-                onPress={() => dispatch(toggleCheckItem(item.id))}
+                onPress={() => ShoppingListSync.toggle(dispatch, activeHouse.id, item)}
                 activeOpacity={0.7}
               >
                 <View style={styles.itemLeft}>
@@ -419,7 +419,7 @@ export const ShoppingListScreen: React.FC = () => {
                 </View>
 
                 <TouchableOpacity
-                  onPress={() => dispatch(removeShoppingItem(item.id))}
+                  onPress={() => ShoppingListSync.remove(dispatch, activeHouse.id, item)}
                   style={styles.deleteBtn}
                 >
                   <Text style={styles.deleteBtnText}>✕</Text>

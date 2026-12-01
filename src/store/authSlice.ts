@@ -1,6 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { House } from '../types';
-import { SupermarketRadarService } from '../services/supermarketRadarService';
 
 export interface AuthState {
   token: string | null;
@@ -90,14 +89,11 @@ export const authSlice = createSlice({
         }
       }
     },
+    // El reinicio completo del estado lo hace el rootReducer (store/index.ts); la limpieza de servicios
+    // (radar, SignalR, voz) vive en services/sessionService.ts: un reducer debe ser una función pura.
     logout: (state) => {
       state.token = null;
       state.isAuthenticated = false;
-      try {
-        SupermarketRadarService.stopTracking();
-      } catch {
-        // Ignorar
-      }
     },
     updateUserProfile: (
       state,

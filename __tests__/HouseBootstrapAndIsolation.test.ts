@@ -14,6 +14,13 @@ const MY_HOUSE_ID = 'c1111111-1111-1111-1111-111111111111';
 
 const json = (body: any, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
+/** Simula el backend respondiendo por ruta (más fiable que respuestas encadenadas en orden). */
+const routedFetch = (routes: Record<string, any>) =>
+  jest.fn().mockImplementation(async (url: string) => {
+    const hit = Object.keys(routes).find((r) => String(url).includes(r));
+    return hit ? json(routes[hit]) : json({}, 404);
+  });
+
 const makeStore = () =>
   configureStore({
     reducer: {
@@ -93,7 +100,7 @@ describe('Aislamiento multihogar en el cliente (usuarios nuevos y datos de demos
       expect(store.getState().inventory.items.length).toBeGreaterThan(0);
       expect(store.getState().auth.activeHouse.id).toBe(DEMO_HOUSE_ID);
 
-      (globalThis as any).fetch = jest.fn().mockResolvedValue(json([]));
+      (globalThis as any).fetch = routedFetch({ '/api/houses/list': [] });
       const houses = await bootstrapSessionData(store.dispatch, null);
 
       const state = store.getState();
@@ -122,10 +129,22 @@ describe('Aislamiento multihogar en el cliente (usuarios nuevos y datos de demos
         urgencyLevel: 'Green',
         remainingDays: 5,
       };
-      (globalThis as any).fetch = jest
-        .fn()
-        .mockResolvedValueOnce(json([{ id: MY_HOUSE_ID, name: 'Mi casa', inviteCode: 'ABC123', memberCount: 1 }]))
-        .mockResolvedValueOnce(json([myItem]));
+      const myShoppingItem = {
+        id: 'd1111111-1111-1111-1111-111111111111',
+        houseId: MY_HOUSE_ID,
+        name: 'Leche',
+        quantity: 2,
+        unit: 'ud',
+        isChecked: false,
+        source: 'Manual',
+        addedByUserId: 'yo',
+        createdAt: new Date().toISOString(),
+      };
+      (globalThis as any).fetch = routedFetch({
+        '/api/houses/list': [{ id: MY_HOUSE_ID, name: 'Mi casa', inviteCode: 'ABC123', memberCount: 1 }],
+        '/api/inventory': [myItem],
+        '/api/shoppinglist': [myShoppingItem],
+      });
 
       const houses = await bootstrapSessionData(store.dispatch, MY_HOUSE_ID);
 
@@ -136,14 +155,17 @@ describe('Aislamiento multihogar en el cliente (usuarios nuevos y datos de demos
       expect(state.inventory.items.map((i) => i.name)).toEqual(['Arroz']);
       // Ningún dato del hogar demo
       expect(state.inventory.items.some((i) => i.houseId === DEMO_HOUSE_ID)).toBe(false);
+      // La lista de la compra es la compartida del servidor, no la semilla local
+      expect(state.shoppingList.items.map((i) => i.name)).toEqual(['Leche']);
     });
 
     test('hogar preferido que no pertenece al usuario se ignora: se activa el primero real', async () => {
       const store = makeStore();
-      (globalThis as any).fetch = jest
-        .fn()
-        .mockResolvedValueOnce(json([{ id: MY_HOUSE_ID, name: 'Mi casa', inviteCode: 'ABC123', memberCount: 1 }]))
-        .mockResolvedValueOnce(json([]));
+      (globalThis as any).fetch = routedFetch({
+        '/api/houses/list': [{ id: MY_HOUSE_ID, name: 'Mi casa', inviteCode: 'ABC123', memberCount: 1 }],
+        '/api/inventory': [],
+        '/api/shoppinglist': [],
+      });
 
       await bootstrapSessionData(store.dispatch, DEMO_HOUSE_ID);
 

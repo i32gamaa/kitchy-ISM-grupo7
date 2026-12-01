@@ -18,6 +18,7 @@ import { ApiService } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
+import { performLogout } from '../services/sessionService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 
 export const ProfileScreen: React.FC = () => {
@@ -147,10 +148,7 @@ export const ProfileScreen: React.FC = () => {
           text: 'Cerrar sesión',
           style: 'destructive',
           onPress: async () => {
-            dispatch(setCurrentTab('home'));
-            await SupermarketRadarService.handleLogoutCleanup();
-            await ApiService.logout();
-            dispatch(logout());
+            await performLogout(dispatch);
           },
         },
       ]

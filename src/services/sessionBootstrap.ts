@@ -2,6 +2,7 @@ import { House } from '../types';
 import { ApiService } from './api';
 import { setHouses } from '../store/authSlice';
 import { setInventory } from '../store/inventorySlice';
+import { ShoppingListSync } from './shoppingListSync';
 import { setShoppingList } from '../store/shoppingListSlice';
 import { clearSocialState } from '../store/houseSocialSlice';
 import { setCurrentTab } from '../store/hardwareSlice';
@@ -29,6 +30,7 @@ export async function bootstrapSessionData(
   if (active) {
     const items = await ApiService.getInventory(active.id);
     dispatch(setInventory(items));
+    await ShoppingListSync.load(dispatch, active.id);
   } else {
     dispatch(setCurrentTab('houses'));
   }

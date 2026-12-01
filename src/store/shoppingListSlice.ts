@@ -162,6 +162,12 @@ export const shoppingListSlice = createSlice({
         state.urgentUpdatedAt = new Date().toISOString();
       }
     },
+    /** Sustituye un ítem local (id temporal) por el confirmado por el servidor, conservando su estado marcado local. */
+    replaceShoppingItem: (state, action: PayloadAction<{ tempId: string; item: ShoppingItem }>) => {
+      const idx = state.items.findIndex((i) => i.id === action.payload.tempId);
+      if (idx === -1) return;
+      state.items[idx] = { ...action.payload.item, isChecked: state.items[idx].isChecked };
+    },
     removeShoppingItem: (state, action: PayloadAction<string>) => {
       state.items = state.items.filter((i) => i.id !== action.payload);
       const pendingCount = state.items.filter((i) => !i.isChecked).length;
@@ -212,6 +218,7 @@ export const {
   toggleUrgencyManual,
   addShoppingItem,
   addMultipleShoppingItems,
+  replaceShoppingItem,
   toggleCheckItem,
   removeShoppingItem,
   clearCheckedItems,

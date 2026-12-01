@@ -7,26 +7,29 @@ import {
   DetectedProduct,
 } from '../types';
 
-const API_BASE_URL = 'http://localhost:5000/api'; // Or 10.0.2.2 for Android
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_BASE_URL as SERVER_URL, AUTH_TOKEN_KEY } from './api';
+
+// Misma URL base que ApiService (antes apuntaba al puerto 5000, donde no escucha el backend).
+const API_BASE_URL = `${SERVER_URL}/api`;
 
 export class KitchyApiClient {
-  private static authToken: string | null = null;
-
-  static setAuthToken(token: string) {
-    this.authToken = token;
-  }
-
-  private static getHeaders() {
+  /**
+   * Cabeceras con el JWT vigente leído de AsyncStorage en cada petición. Antes el token solo existía si alguien
+   * llamaba a setAuthToken (nadie lo hacía), así que todas las llamadas iban sin autenticar y el backend las rechazaba.
+   */
+  private static async getHeaders(): Promise<Record<string, string>> {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
     return {
       'Content-Type': 'application/json',
-      ...(this.authToken ? { Authorization: `Bearer ${this.authToken}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
   }
 
   static async fetchInventory(houseId: string): Promise<InventoryItem[]> {
     try {
       const res = await fetch(`${API_BASE_URL}/inventory?houseId=${houseId}`, {
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
       });
       if (res.ok) return await res.json();
     } catch {
@@ -50,7 +53,7 @@ export class KitchyApiClient {
     try {
       const res = await fetch(`${API_BASE_URL}/inventory/update?houseId=${houseId}&id=${itemId}`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
         body: JSON.stringify({ houseId, itemId, ...changes }),
       });
       return res.ok;
@@ -63,7 +66,7 @@ export class KitchyApiClient {
     try {
       const res = await fetch(`${API_BASE_URL}/inventory/${itemId}?houseId=${houseId}`, {
         method: 'DELETE',
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
       });
       return res.ok;
     } catch {
@@ -75,7 +78,7 @@ export class KitchyApiClient {
     try {
       const res = await fetch(`${API_BASE_URL}/inventory/discard?houseId=${houseId}&barcode=${encodeURIComponent(barcode)}`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
       });
       return res.ok;
     } catch {
@@ -86,7 +89,7 @@ export class KitchyApiClient {
   static async calculateDelta(houseId: string, recipeId: string): Promise<RecipeDeltaCalculation> {
     try {
       const res = await fetch(`${API_BASE_URL}/delta/calculate?houseId=${houseId}&recipeId=${recipeId}`, {
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
       });
       if (res.ok) return await res.json();
     } catch {
@@ -143,7 +146,7 @@ export class KitchyApiClient {
     try {
       const res = await fetch(`${API_BASE_URL}/delta/send-to-shopping-list?houseId=${houseId}`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
         body: JSON.stringify({ recipeId, ingredientNames }),
       });
       if (res.ok) return await res.json();
@@ -172,7 +175,7 @@ export class KitchyApiClient {
     try {
       const res = await fetch(`${API_BASE_URL}/ocr/parse-ticket`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: await this.getHeaders(),
         body: JSON.stringify({ rawOcrText: rawText }),
       });
       if (res.ok) return await res.json();

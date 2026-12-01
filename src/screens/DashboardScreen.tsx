@@ -21,7 +21,7 @@ import {
   confirmItemExpiration,
 } from '../store/inventorySlice';
 import { markHouseAsRead } from '../store/houseSocialSlice';
-import { addShoppingItem } from '../store/shoppingListSlice';
+import { ShoppingListSync } from '../services/shoppingListSync';
 import { setCurrentTab, setNfcModalVisible, setPagerScrollEnabled } from '../store/hardwareSlice';
 import { InventoryItem } from '../types';
 import { VectorIcon } from '../components/VectorIcon';
@@ -233,20 +233,20 @@ export const DashboardScreen: React.FC = () => {
 
   const handleConfirmDepletedAddShopping = (item: InventoryItem) => {
     dispatch(removeInventoryItem(item.id));
-    dispatch(
-      addShoppingItem({
+    if (auth.activeHouse?.id) {
+      ShoppingListSync.add(dispatch, auth.activeHouse.id, {
         id: `depleted-${Date.now()}`,
-        houseId: auth.activeHouse?.id || 'a0000000-0000-0000-0000-000000000001',
+        houseId: auth.activeHouse.id,
         name: item.name,
         category: item.category || determineCategory(item),
         quantity: 1,
         unit: item.unit || 'ud',
         isChecked: false,
         source: 'Manual',
-        addedByUserId: auth.fullName || 'Usuario',
+        addedByUserId: auth.userId,
         createdAt: new Date().toISOString(),
-      })
-    );
+      });
+    }
     setDepletedItem(null);
     HapticFeedback.impactAsync();
   };

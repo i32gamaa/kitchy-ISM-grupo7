@@ -11,7 +11,7 @@ import {
 import { Colors } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setDeltaModalVisible } from '../store/recipesSlice';
-import { addMultipleShoppingItems } from '../store/shoppingListSlice';
+import { ShoppingListSync } from '../services/shoppingListSync';
 import { ShoppingItem } from '../types';
 import { VectorIcon } from './VectorIcon';
 import { KitchyAlert } from '../services/kitchyAlert';
@@ -22,6 +22,7 @@ export const RecipeDeltaModal: React.FC = () => {
   const activeRecipe = useAppSelector((state) => state.recipes.activeRecipe);
   const inventoryItems = useAppSelector((state) => state.inventory.items);
   const activeHouse = useAppSelector((state) => state.auth.activeHouse);
+  const userId = useAppSelector((state) => state.auth.userId);
 
   // Compute Delta on the fly
   const deltaCalculation = activeRecipe.ingredients.map((required) => {
@@ -61,11 +62,11 @@ export const RecipeDeltaModal: React.FC = () => {
       unit: m.unit,
       isChecked: false,
       source: 'RecipeDelta',
-      addedByUserId: 'Alejandro',
+      addedByUserId: userId,
       createdAt: new Date().toISOString(),
     }));
 
-    dispatch(addMultipleShoppingItems(itemsToAdd));
+    ShoppingListSync.addMany(dispatch, activeHouse.id, itemsToAdd);
     dispatch(setDeltaModalVisible(false));
 
     KitchyAlert.show(

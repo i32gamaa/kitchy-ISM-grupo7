@@ -20,7 +20,7 @@ import {
   setSelectedPantryItemId,
   confirmItemExpiration,
 } from '../store/inventorySlice';
-import { addShoppingItem } from '../store/shoppingListSlice';
+import { ShoppingListSync } from '../services/shoppingListSync';
 import { groupInventoryByCategory, determineCategory } from '../utils/inventoryGrouping';
 import { VectorIcon } from '../components/VectorIcon';
 import { SwipeablePantryRow } from '../components/SwipeablePantryRow';
@@ -59,6 +59,7 @@ const PANTRY_FILTER_CHIPS = [
 export const FullPantryScreen: React.FC = () => {
   const dispatch = useAppDispatch();
   const activeHouse = useAppSelector((state) => state.auth.activeHouse);
+  const currentUserId = useAppSelector((state) => state.auth.userId);
   const inventoryItems = useAppSelector((state) => state.inventory.items);
   const selectedPantryItemId = useAppSelector((state) => state.inventory.selectedPantryItemId);
 
@@ -312,12 +313,14 @@ export const FullPantryScreen: React.FC = () => {
       unit: item.unit || 'ud',
       isChecked: false,
       source: 'Manual',
-      addedByUserId: 'Alejandro',
+      addedByUserId: currentUserId,
       createdAt: new Date().toISOString(),
       category: item.category || determineCategory(item),
       imageUrl: item.imageUrl,
     };
-    dispatch(addShoppingItem(newShoppingItem));
+    if (activeHouse?.id) {
+      ShoppingListSync.add(dispatch, activeHouse.id, newShoppingItem);
+    }
 
     // 3. Sincronizar en segundo plano con el backend
     if (activeHouse?.id) {
