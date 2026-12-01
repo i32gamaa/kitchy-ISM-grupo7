@@ -1,5 +1,8 @@
 using System;
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -110,13 +113,36 @@ builder.Services.AddControllers();
 // 6. CORS Policy for React Native Mobile App
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    // La app móvil nativa no envía cabecera Origin, así que no necesita CORS. Solo se admiten los orígenes
+    // web listados en Cors:AllowedOrigins (p. ej. un panel web); en desarrollo se permite cualquiera.
+    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    options.AddPolicy("KitchyCors", policy =>
     {
-        policy.SetIsOriginAllowed(_ => true)
-              .AllowAnyMethod()
-              .AllowAnyHeader()
-              .AllowCredentials();
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.SetIsOriginAllowed(_ => true).AllowAnyMethod().AllowAnyHeader().AllowCredentials();
+        }
+        else if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader().AllowCredentials();
+        }
     });
+});
+
+// 6b. Rate limiting contra fuerza bruta en login/registro (por IP)
+var authPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitPerMinute") ?? 20;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // 7. Swagger Documentation with JWT Bearer Support
@@ -164,7 +190,8 @@ using (var scope = app.Services.CreateScope())
     await DataSeeder.SeedAsync(db);
 }
 
-if (app.Environment.IsDevelopment() || true)
+// Swagger solo en desarrollo (o si se activa explícitamente con Swagger:Enabled=true)
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI(c =>
@@ -174,10 +201,14 @@ if (app.Environment.IsDevelopment() || true)
 }
 
 // Redirect root / directly to Swagger UI
-app.MapGet("/", () => Results.Redirect("/swagger"));
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.MapGet("/", () => Results.Redirect("/swagger"));
+}
 
 app.UseRouting();
-app.UseCors("AllowAll");
+app.UseCors("KitchyCors");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

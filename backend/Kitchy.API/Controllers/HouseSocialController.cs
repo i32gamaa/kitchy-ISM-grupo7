@@ -70,11 +70,27 @@ namespace Kitchy.API.Controllers
                 return BadRequest(new { message = "El mensaje o recurso multimedia no puede estar vacío." });
             }
 
-            var created = await _socialService.PostMessageAsync(houseId, CurrentUserId, dto);
+            if ((dto.Content?.Length ?? 0) > 2000)
+            {
+                return BadRequest(new { message = "El mensaje no puede superar los 2000 caracteres." });
+            }
+
+            // Un cliente solo puede enviar texto. Los mensajes SYSTEM_ACTION (p. ej. "X ha cocinado...") y los
+            // adjuntos solo los genera el servidor; aceptarlos permitiría suplantar acciones de otros miembros
+            // o incrustar URLs arbitrarias.
+            var safeDto = new CreateHouseMessageDto(
+                Content: dto.Content,
+                MessageType: "TEXT",
+                MediaUrl: null,
+                MediaThumbnailUrl: null,
+                ActionMetadata: null);
+
+            var created = await _socialService.PostMessageAsync(houseId, CurrentUserId, safeDto);
             return Ok(created);
         }
 
         [HttpPost("messages/upload")]
+        [RequestSizeLimit(60 * 1024 * 1024)]
         [Consumes("multipart/form-data")]
         public async Task<ActionResult<HouseMessageDto>> UploadMediaMessage(
             Guid houseId,
@@ -102,7 +118,9 @@ namespace Kitchy.API.Controllers
 
             // In local/hybrid setup: simulate Supabase Storage bucket 'house-chat-media'
             var isVideo = file.ContentType.StartsWith("video/") || file.FileName.EndsWith(".mp4") || file.FileName.EndsWith(".mov");
-            var mockBucketUrl = $"https://supabase.kitchy.local/storage/v1/object/public/house-chat-media/{houseId}/{Guid.NewGuid()}_{file.FileName}";
+            var safeName = System.Text.RegularExpressions.Regex.Replace(System.IO.Path.GetFileName(file.FileName ?? "archivo"), @"[^A-Za-z0-9._-]", "_");
+            if (safeName.Length > 60) safeName = safeName.Substring(safeName.Length - 60);
+            var mockBucketUrl = $"https://supabase.kitchy.local/storage/v1/object/public/house-chat-media/{houseId}/{Guid.NewGuid()}_{safeName}";
             var thumbnailUrl = isVideo
                 ? "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400"
                 : mockBucketUrl;
