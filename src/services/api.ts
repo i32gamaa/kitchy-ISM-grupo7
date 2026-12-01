@@ -405,7 +405,7 @@ export class ApiService {
       location: payload.location,
       price: payload.price,
       purchaseDate: new Date().toISOString(),
-      addedByUserId: 'Alejandro',
+      addedByUserId: item.addedByUserId || '',
       urgencyLevel: 'Green',
       remainingDays: 7,
       imageUrl: payload.imageUrl || undefined,
@@ -420,26 +420,6 @@ export class ApiService {
     }
 
     return fallbackItem;
-  }
-
-  static async getHouseMembers(houseId: string): Promise<any[]> {
-    try {
-      const headers = await this.getAuthHeader();
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/members`, {
-        method: 'GET',
-        headers,
-      });
-      if (response.ok) {
-        return await response.json();
-      }
-    } catch {
-      // Fallback
-    }
-    return [
-      { userId: 'aleja', fullName: 'Alejandro Gallardo', role: 'Admin', isOnline: true },
-      { userId: 'JP', fullName: 'José Pablo', role: 'Miembro', isOnline: true },
-      { userId: 'David', fullName: 'David', role: 'Miembro', isOnline: true },
-    ];
   }
 
   // ==========================================

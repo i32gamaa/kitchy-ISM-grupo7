@@ -242,8 +242,8 @@ export class SocialCollaborationService {
     houseId: string,
     media: { uri: string; type: string; fileName: string; isVideo?: boolean },
     content?: string,
-    senderId = 'aleja',
-    senderName = 'Alejandro',
+    senderId = '',
+    senderName = 'Tú',
     targetStore = store
   ): Promise<HouseMessage> {
     const tempId = `temp-media-${Date.now()}`;
@@ -315,8 +315,8 @@ export class SocialCollaborationService {
     quantity: number,
     itemName = 'Alimento',
     unit = 'ud',
-    userId = 'aleja',
-    userName = 'Alejandro',
+    userId = '',
+    userName = 'Tú',
     imageUrl?: string,
     targetStore = store
   ): Promise<void> {
