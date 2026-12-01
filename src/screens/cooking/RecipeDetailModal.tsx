@@ -8,6 +8,7 @@ import {
   Image,
   Modal,
 } from 'react-native';
+import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { Recipe } from '../../types';
@@ -37,9 +38,7 @@ export const RecipeDetailModal: React.FC<{
               <View style={styles.detailHeroImageWrapper}>
                 <Image
                   source={{
-                    uri:
-                      recipe.imageUrl ||
-                      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800',
+                    uri: resolveRecipeImage(recipe),
                   }}
                   style={styles.detailHeroImage}
                   resizeMode="cover"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, Dimensions } from 'react-native';
+import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { Recipe } from '../../types';
 
@@ -12,9 +13,7 @@ export const RecipeHero: React.FC<{ recipe: Recipe; persons: number }> = ({
     <View style={styles.heroDishCard}>
       <Image
         source={{
-          uri:
-            recipe.imageUrl ||
-            'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800',
+          uri: resolveRecipeImage(recipe),
         }}
         style={styles.heroDishImage}
         resizeMode="cover"

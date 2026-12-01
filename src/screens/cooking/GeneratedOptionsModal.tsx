@@ -8,6 +8,7 @@ import {
   Image,
   Modal,
 } from 'react-native';
+import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { Recipe } from '../../types';
@@ -63,7 +64,7 @@ export const GeneratedOptionsModal: React.FC<{
             {options.map((opt, oIdx) => (
               <View key={`ai-opt-${oIdx}`} style={styles.aiOptionCard}>
                 <Image
-                  source={{ uri: opt.imageUrl }}
+                  source={{ uri: resolveRecipeImage(opt) }}
                   style={styles.aiOptionImage}
                   resizeMode="cover"
                 />

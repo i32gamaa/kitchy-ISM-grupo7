@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { useState } from 'react';
@@ -182,9 +183,9 @@ export const ChatMessageItem: React.FC<{
             style={styles.sharedRecipeCard}
             testID={`chat-recipe-card-${item.recipeData.id}`}
           >
-            {item.recipeData.imageUrl ? (
+            {item.recipeData ? (
               <Image
-                source={{ uri: item.recipeData.imageUrl }}
+                source={{ uri: resolveRecipeImage(item.recipeData) }}
                 style={styles.sharedRecipeImage}
                 resizeMode="cover"
               />

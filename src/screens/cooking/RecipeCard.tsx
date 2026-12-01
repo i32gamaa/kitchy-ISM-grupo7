@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { HapticFeedback } from '../../services/haptics';
@@ -45,9 +46,7 @@ export const RecipeCard: React.FC<{
         <View style={styles.cardImageWrapper}>
           <Image
             source={{
-              uri:
-                recipe.imageUrl ||
-                'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600',
+              uri: resolveRecipeImage(recipe),
             }}
             style={styles.cardImage}
             resizeMode="cover"

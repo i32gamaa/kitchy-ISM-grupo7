@@ -133,7 +133,7 @@ namespace Kitchy.Services.Implementations
             // Autenticación por cabecera x-goog-api-key
             request.Headers.Add("x-goog-api-key", apiKey);
 
-            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(3.5));
+            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(25));
             var response = await _httpClient.SendAsync(request, cts.Token);
 
             if (!response.IsSuccessStatusCode)
