@@ -1,0 +1,45 @@
+diff --git a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
+index f22833e..2dec9cb 100644
+--- a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
++++ b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
+@@ -146,7 +146,7 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+ 
+   @Override
+   public String getName() {
+-    return "RCTVoice";
++    return "Voice";
+   }
+ 
+   @ReactMethod
+@@ -321,9 +321,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+   public void onPartialResults(Bundle results) {
+     WritableArray arr = Arguments.createArray();
+ 
+-    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+-    for (String result : matches) {
+-      arr.pushString(result);
++    ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
++    // Algunos reconocedores (p. ej. Xiaomi/MIUI) devuelven null: antes provocaba un NullPointerException y cerraba la app
++    if (matches != null) {
++      for (String result : matches) {
++        arr.pushString(result);
++      }
+     }
+ 
+     WritableMap event = Arguments.createMap();
+@@ -344,9 +347,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+   public void onResults(Bundle results) {
+     WritableArray arr = Arguments.createArray();
+ 
+-    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+-    for (String result : matches) {
+-      arr.pushString(result);
++    ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
++    // Algunos reconocedores (p. ej. Xiaomi/MIUI) devuelven null: antes provocaba un NullPointerException y cerraba la app
++    if (matches != null) {
++      for (String result : matches) {
++        arr.pushString(result);
++      }
+     }
+ 
+     WritableMap event = Arguments.createMap();
