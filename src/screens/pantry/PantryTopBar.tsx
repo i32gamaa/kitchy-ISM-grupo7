@@ -1,0 +1,167 @@
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Colors, Typography } from '../../theme';
+import { VectorIcon } from '../../components/VectorIcon';
+
+/** Barra superior: volver y menú, o cancelar / seleccionar todos en modo selección. */
+export const PantryTopBar: React.FC<{
+  isSelectionMode: boolean;
+  selectedCount: number;
+  filteredCount: number;
+  houseName?: string;
+  totalItems: number;
+  onCancelSelection: () => void;
+  onSelectAll: () => void;
+  onBack: () => void;
+  onOpenMenu: () => void;
+}> = ({
+  isSelectionMode,
+  selectedCount,
+  filteredCount,
+  houseName,
+  totalItems,
+  onCancelSelection,
+  onSelectAll,
+  onBack,
+  onOpenMenu,
+}) => {
+  return (
+    <View style={styles.topBar}>
+      {isSelectionMode ? (
+        <>
+          <TouchableOpacity
+            style={styles.cancelSelectBtn}
+            onPress={onCancelSelection}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.cancelSelectBtnText}>Cancelar</Text>
+          </TouchableOpacity>
+
+          <View style={styles.titleCenter}>
+            <Text style={styles.screenTitle}>Seleccionar</Text>
+            <Text style={styles.screenSubtitle}>
+              {selectedCount} de {filteredCount} seleccionados
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.selectAllBtn}
+            onPress={onSelectAll}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.selectAllBtnText}>
+              {selectedCount === filteredCount && filteredCount > 0
+                ? 'Desmarcar'
+                : 'Todos'}
+            </Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        <>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => onBack()}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.backButtonText}>←</Text>
+          </TouchableOpacity>
+
+          <View style={styles.titleCenter}>
+            <Text style={styles.screenTitle}>Despensa Completa</Text>
+            <Text style={styles.screenSubtitle}>
+              {houseName || 'Sin hogar'} • {totalItems} alimentos
+            </Text>
+          </View>
+
+          {/* Acceso directo cambiado a 3 puntos verticales para abrir opciones */}
+          <TouchableOpacity
+            style={styles.menuDotsBtn}
+            onPress={onOpenMenu}
+            activeOpacity={0.7}
+            accessibilityLabel="Opciones de despensa"
+          >
+            <VectorIcon name="more-vertical" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        </>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  titleCenter: {
+    alignItems: 'center',
+  },
+  screenTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    fontFamily: Typography.heading,
+  },
+  screenSubtitle: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    marginTop: 2,
+    fontFamily: Typography.bodyMedium,
+  },
+  backButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#1C1C22',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  menuDotsBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#1C1C22',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  cancelSelectBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#1C1C22',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  cancelSelectBtnText: {
+    color: '#9CA3AF',
+    fontFamily: Typography.body,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  selectAllBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 230, 118, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.3)',
+  },
+  selectAllBtnText: {
+    color: Colors.primaryGreen,
+    fontFamily: Typography.body,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+});
