@@ -13,7 +13,7 @@ namespace Kitchy.API.Controllers
         protected string CurrentUserId =>
             User.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? User.FindFirst("sub")?.Value
-            ?? "aleja";
+            ?? string.Empty; // sin identidad => ninguna comprobación de hogar pasa (403), nunca se suplanta a otro usuario
 
         /// <summary>
         /// Blindaje de Seguridad RLS: Verifica que el usuario autenticado pertenece

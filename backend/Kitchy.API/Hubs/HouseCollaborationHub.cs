@@ -37,15 +37,15 @@ namespace Kitchy.API.Hubs
         private string CurrentUserId =>
             Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
             ?? Context.User?.FindFirst("sub")?.Value
-            ?? "aleja";
+            ?? string.Empty;
 
         public async Task JoinHouse(string houseIdString)
         {
             if (!Guid.TryParse(houseIdString, out var houseId)) return;
 
             var userId = CurrentUserId;
-            var isMember = await _houseRepo.IsUserInHouseAsync(userId, houseId);
-            if (!isMember && userId != "aleja")
+            var isMember = !string.IsNullOrEmpty(userId) && await _houseRepo.IsUserInHouseAsync(userId, houseId);
+            if (!isMember)
             {
                 // Strict RLS & Data Isolation (RNF6)
                 throw new HubException("Access denied: You are not a member of this household.");

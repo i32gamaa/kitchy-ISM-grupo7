@@ -33,7 +33,7 @@ namespace Kitchy.Services.Implementations
         public async Task<List<HouseMemberDto>> GetMembersAsync(Guid houseId, string currentUserId)
         {
             var isMember = await _houseRepo.IsUserInHouseAsync(currentUserId, houseId);
-            if (!isMember && currentUserId != "aleja")
+            if (!isMember)
             {
                 throw new UnauthorizedAccessException("El usuario no pertenece a este hogar.");
             }
@@ -64,7 +64,7 @@ namespace Kitchy.Services.Implementations
         public async Task<List<HouseMessageDto>> GetMessagesAsync(Guid houseId, string currentUserId, DateTime? cursor, int limit = 30)
         {
             var isMember = await _houseRepo.IsUserInHouseAsync(currentUserId, houseId);
-            if (!isMember && currentUserId != "aleja")
+            if (!isMember)
             {
                 throw new UnauthorizedAccessException("El usuario no pertenece a este hogar.");
             }
@@ -112,7 +112,7 @@ namespace Kitchy.Services.Implementations
         public async Task<HouseMessageDto> PostMessageAsync(Guid houseId, string currentUserId, CreateHouseMessageDto dto)
         {
             var isMember = await _houseRepo.IsUserInHouseAsync(currentUserId, houseId);
-            if (!isMember && currentUserId != "aleja")
+            if (!isMember)
             {
                 throw new UnauthorizedAccessException("El usuario no pertenece a este hogar.");
             }
