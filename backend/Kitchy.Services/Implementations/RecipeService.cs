@@ -178,6 +178,64 @@ namespace Kitchy.Services.Implementations
             return await _recipeRepo.ToggleFavoriteAsync(recipeId, userId);
         }
 
+        private static string Normalize(string value)
+        {
+            var d = (value ?? string.Empty).Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in d)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark) sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        private static readonly HashSet<string> StopWords = new() { "de", "del", "la", "el", "los", "las", "con", "en", "y", "al" };
+
+        private static HashSet<string> Tokens(string value) =>
+            Normalize(value).Split(new[] { ' ', ',', '-', '/', '(', ')' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(t => !StopWords.Contains(t)).ToHashSet();
+
+        /// <summary>Casa un ingrediente con un producto de la despensa: nombre exacto o todas las palabras de uno contenidas en el otro (no subcadenas: "sal" no casa con "salmón").</summary>
+        internal static InventoryItem? FindInventoryMatch(IEnumerable<InventoryItem> items, string ingredientName)
+        {
+            var list = items.ToList();
+            var key = Normalize(ingredientName);
+            var exact = list.FirstOrDefault(i => Normalize(i.Name) == key);
+            if (exact != null) return exact;
+
+            var ingTokens = Tokens(ingredientName);
+            if (ingTokens.Count == 0) return null;
+            return list.FirstOrDefault(i =>
+            {
+                var t = Tokens(i.Name);
+                return t.Count > 0 && (t.IsSubsetOf(ingTokens) || ingTokens.IsSubsetOf(t));
+            });
+        }
+
+        /// <summary>Convierte entre unidades de masa (g/kg) y volumen (ml/cl/l). Misma unidad o genérica ("ud") devuelve el valor; si no son compatibles, null.</summary>
+        internal static decimal? ConvertQuantity(decimal quantity, string? from, string? to)
+        {
+            var f = Normalize(from ?? string.Empty);
+            var t = Normalize(to ?? string.Empty);
+            if (f == t || string.IsNullOrEmpty(f) || string.IsNullOrEmpty(t)) return quantity;
+
+            static (string family, decimal factor)? Info(string u) => u switch
+            {
+                "g" or "gr" or "gramo" or "gramos" => ("mass", 1m),
+                "kg" or "kilo" or "kilos" => ("mass", 1000m),
+                "ml" => ("vol", 1m),
+                "cl" => ("vol", 10m),
+                "l" or "lt" or "litro" or "litros" => ("vol", 1000m),
+                "ud" or "u" or "unidad" or "unidades" or "uds" => ("unit", 1m),
+                _ => null
+            };
+
+            var fi = Info(f);
+            var ti = Info(t);
+            if (fi == null || ti == null || fi.Value.family != ti.Value.family) return null;
+            return quantity * fi.Value.factor / ti.Value.factor;
+        }
+
         public async Task<CompleteCookingResultDto> CompleteCookingAsync(
             Guid recipeId,
             Guid houseId,
@@ -196,26 +254,28 @@ namespace Kitchy.Services.Implementations
 
             foreach (var req in recipe.Ingredients)
             {
-                var neededQty = req.Quantity * multiplier;
-                var match = inventoryItems.FirstOrDefault(i =>
-                    i.Name.Trim().Equals(req.Name.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                    i.Name.ToLowerInvariant().Contains(req.Name.ToLowerInvariant()) ||
-                    req.Name.ToLowerInvariant().Contains(i.Name.ToLowerInvariant()));
+                var match = FindInventoryMatch(inventoryItems, req.Name);
+                if (match == null) continue;
 
-                if (match != null)
+                var neededQty = ConvertQuantity(req.Quantity * multiplier, req.Unit, match.Unit);
+                if (neededQty == null)
                 {
-                    var newQty = Math.Max(0, match.Quantity - neededQty);
-                    match.Quantity = newQty;
-                    deductedSummary.Add($"-{neededQty} {req.Unit} de {match.Name}");
+                    // Unidades incompatibles (p. ej. "ud" frente a "g"): no se inventa una conversión
+                    deductedSummary.Add($"{match.Name}: no descontado (unidades distintas: {req.Unit} / {match.Unit})");
+                    continue;
+                }
 
-                    if (newQty <= 0)
-                    {
-                        await _inventoryRepo.DeleteAsync(match.Id, houseId);
-                    }
-                    else
-                    {
-                        await _inventoryRepo.UpdateAsync(match);
-                    }
+                var newQty = Math.Max(0, match.Quantity - neededQty.Value);
+                match.Quantity = newQty;
+                deductedSummary.Add($"-{neededQty.Value:0.##} {match.Unit} de {match.Name}");
+
+                if (newQty <= 0)
+                {
+                    await _inventoryRepo.DeleteAsync(match.Id, houseId);
+                }
+                else
+                {
+                    await _inventoryRepo.UpdateAsync(match);
                 }
             }
 
@@ -269,7 +329,7 @@ namespace Kitchy.Services.Implementations
             return new CompleteCookingResultDto(
                 RecipeId: recipe.Id,
                 RecipeTitle: recipe.Title,
-                ItemsDeductedCount: deductedSummary.Count,
+                ItemsDeductedCount: deductedSummary.Count(d => d.StartsWith("-")),
                 DeductedItemsSummary: deductedSummary,
                 ChatNotificationMessage: notificationMsg
             );

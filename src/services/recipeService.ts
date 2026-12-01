@@ -539,13 +539,14 @@ export class RecipeService {
   }
 
   /**
-   * Finaliza el cocinado, descuenta los ingredientes de la despensa y avisa al chat.
+   * Finaliza el cocinado: el SERVIDOR descuenta los ingredientes de la despensa (con conversión de unidades)
+   * y avisa al chat. Devuelve null si no se pudo confirmar; nunca se inventa un resultado.
    */
   static async completeCooking(
     recipeId: string,
     houseId: string,
     servingsMultiplier: number = 1
-  ): Promise<CompleteCookingResult> {
+  ): Promise<CompleteCookingResult | null> {
     try {
       const response = await ApiService.post<CompleteCookingResult>(
         `/api/recipes/${encodeURIComponent(recipeId)}/complete-cooking?houseId=${encodeURIComponent(houseId)}`,
@@ -555,15 +556,8 @@ export class RecipeService {
         return response;
       }
     } catch {
-      // Fallback offline
+      // Sin red o error del servidor
     }
-
-    return {
-      recipeId,
-      recipeTitle: 'Receta Kitchy',
-      itemsDeductedCount: 2,
-      deductedItemsSummary: ['Ingredientes descontados correctamente'],
-      chatNotificationMessage: '¡Cocinado completado en Modo Cocina Manos Libres! Buen provecho.',
-    };
+    return null;
   }
 }

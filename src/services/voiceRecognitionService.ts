@@ -27,6 +27,10 @@ export class VoiceRecognitionService {
   private static isRecognizing: boolean = false;
   private static restartTimer: any = null;
   private static onResultHandler: VoiceResultCallback | null = null;
+  private static onPartialHandler: VoiceResultCallback | null = null;
+  private static lastFinal: { text: string; at: number } | null = null;
+  /** Ventana en la que un mismo resultado final se considera duplicado (Android lo emite a veces dos veces). */
+  static readonly DUPLICATE_WINDOW_MS = 1500;
   private static onErrorHandler: VoiceErrorCallback | null = null;
   private static onEndHandler: VoiceEndCallback | null = null;
   private static isInitialized: boolean = false;
@@ -113,21 +117,25 @@ export class VoiceRecognitionService {
       }
     };
 
+    // Solo el resultado FINAL ejecuta comandos. Los parciales ("pasa", "pasa al", "pasa al siguiente"...)
+    // antes disparaban el comando varias veces por frase y saltaban varios pasos.
     Voice.onSpeechResults = (e: SpeechResultsEvent) => {
-      if (e.value && e.value.length > 0) {
-        const transcript = e.value[0];
-        if (transcript && this.onResultHandler) {
-          this.onResultHandler(transcript);
-        }
+      const transcript = e.value?.[0];
+      if (!transcript || !this.onResultHandler) return;
+
+      const now = Date.now();
+      const norm = transcript.trim().toLowerCase();
+      if (this.lastFinal && this.lastFinal.text === norm && now - this.lastFinal.at < this.DUPLICATE_WINDOW_MS) {
+        return;
       }
+      this.lastFinal = { text: norm, at: now };
+      this.onResultHandler(transcript);
     };
 
     Voice.onSpeechPartialResults = (e: SpeechResultsEvent) => {
-      if (e.value && e.value.length > 0) {
-        const transcript = e.value[0];
-        if (transcript && this.onResultHandler) {
-          this.onResultHandler(transcript);
-        }
+      const transcript = e.value?.[0];
+      if (transcript && this.onPartialHandler) {
+        this.onPartialHandler(transcript);
       }
     };
 
@@ -162,10 +170,13 @@ export class VoiceRecognitionService {
   static async startListening(
     onResult: VoiceResultCallback,
     onError?: VoiceErrorCallback,
-    onEnd?: VoiceEndCallback
+    onEnd?: VoiceEndCallback,
+    onPartial?: VoiceResultCallback
   ): Promise<boolean> {
     this.init();
     this.onResultHandler = onResult;
+    this.onPartialHandler = onPartial || null;
+    this.lastFinal = null;
     this.onErrorHandler = onError || null;
     this.onEndHandler = onEnd || null;
 
@@ -242,6 +253,8 @@ export class VoiceRecognitionService {
       this.isRecognizing = false;
       this.isInitialized = false;
       this.onResultHandler = null;
+      this.onPartialHandler = null;
+      this.lastFinal = null;
       this.onErrorHandler = null;
       this.onEndHandler = null;
     }

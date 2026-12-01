@@ -24,13 +24,14 @@ import {
   setDeltaModalVisible,
 } from '../store/recipesSlice';
 import { toggleProximity } from '../store/hardwareSlice';
-import { removeInventoryItem, updateInventoryItemQuantity } from '../store/inventorySlice';
+import { setInventory } from '../store/inventorySlice';
 import { RecipeDeltaModal } from '../components/RecipeDeltaModal';
 import { VectorIcon } from '../components/VectorIcon';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { SpeechSynthesisService } from '../services/speechSynthesisService';
 import { VoiceRecognitionService } from '../services/voiceRecognitionService';
 import { RecipeService } from '../services/recipeService';
+import { ApiService } from '../services/api';
 import { HapticFeedback } from '../services/haptics';
 import { parseRecipeVoiceCommand } from '../utils/recipeVoiceCommands';
 
@@ -68,6 +69,7 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isMicListening, setIsMicListening] = useState<boolean>(false);
   const [lastVoiceTranscript, setLastVoiceTranscript] = useState<string>('');
+  const isFinishingRef = useRef(false);
   const [voiceFeedback, setVoiceFeedback] = useState<{
     message: string;
     type: 'success' | 'info' | 'error';
@@ -208,28 +210,38 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
   const handleCompleteCooking = useCallback(async () => {
     HapticFeedback.impactAsync();
     SpeechSynthesisService.stop();
+    if (isFinishingRef.current) return; // evita doble descuento por doble toque / gesto repetido
+    isFinishingRef.current = true;
 
-    // Descontar en Redux local inmediatamente
-    activeRecipe.ingredients.forEach((ing) => {
-      dispatch(updateInventoryItemQuantity({
-        id: ing.name,
-        delta: -(ing.quantity * recipesState.servingsMultiplier),
-      }));
-    });
+    // El servidor es la fuente de verdad del descuento (casa productos por nombre y convierte unidades)
+    const result = await RecipeService.completeCooking(
+      activeRecipe.id,
+      houseId,
+      recipesState.servingsMultiplier
+    );
 
-    try {
-      await RecipeService.completeCooking(
-        activeRecipe.id,
-        houseId,
-        recipesState.servingsMultiplier
+    if (!result) {
+      isFinishingRef.current = false;
+      KitchyAlert.show(
+        'No se pudo finalizar la receta',
+        'No hay conexión con el servidor, así que no se ha descontado nada de tu despensa. Inténtalo de nuevo cuando recuperes la conexión.'
       );
-    } catch {
-      // Resiliencia offline
+      return;
     }
 
+    // Reflejar el descuento real recargando la despensa del hogar
+    try {
+      const items = await ApiService.getInventory(houseId);
+      dispatch(setInventory(items));
+    } catch {
+      // La despensa se refrescará en la próxima carga
+    }
+
+    const skipped = result.deductedItemsSummary.filter((line) => line.includes('no descontado')).length;
     KitchyAlert.show(
       '¡Receta completada!',
-      `Has cocinado "${activeRecipe.title}". Los ingredientes se han descontado de tu despensa y se ha avisado al chat del hogar.`,
+      `Has cocinado "${activeRecipe.title}". Se han descontado ${result.itemsDeductedCount} ingrediente(s) de tu despensa y se ha avisado al chat del hogar.` +
+        (skipped > 0 ? ` ${skipped} no se descontaron por tener unidades distintas.` : ''),
       [
         {
           text: 'Buen provecho',
@@ -470,7 +482,10 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
             message: errMsg || 'Error al iniciar reconocimiento de voz',
             type: 'error',
           });
-        }
+        },
+        undefined,
+        // Los parciales solo muestran lo que se está oyendo; no ejecutan comandos
+        (partial: string) => setLastVoiceTranscript(partial)
       );
       if (!started) {
         setIsMicListening(false);
