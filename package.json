@@ -25,6 +25,7 @@
     "react-native-nitro-image": "^0.15.2",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-safe-area-context": "^5.5.2",
+    "react-native-tts": "^4.1.1",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-vision-camera": "^5.2.4",
     "react-redux": "^9.3.1"

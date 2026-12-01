@@ -365,6 +365,8 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
     (text: string) => {
       if (!text || !text.trim()) return;
       const cleanText = text.trim();
+      // El micrófono puede captar la propia voz de Kitchy leyendo el paso: no es un comando
+      if (SpeechSynthesisService.isEcho(cleanText)) return;
       setLastVoiceTranscript(cleanText);
 
       const command = parseRecipeVoiceCommand(cleanText, totalSteps);

@@ -43,7 +43,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        <!-- Filtros NFC nativos para despertar o enfocar la app -->
+        <!-- Filtros NFC: solo etiquetas NDEF kitchy:// o de texto. TAG/TECH_DISCOVERED se quitaron: lanzaban la app con cualquier tarjeta (el segundo ni tenía su meta-data). Con la app abierta se leen todas vía registerTagEvent -->
         <intent-filter>
             <action android:name="android.nfc.action.NDEF_DISCOVERED" />
             <category android:name="android.intent.category.DEFAULT" />
@@ -53,14 +53,6 @@
             <action android:name="android.nfc.action.NDEF_DISCOVERED" />
             <category android:name="android.intent.category.DEFAULT" />
             <data android:mimeType="text/plain" />
-        </intent-filter>
-        <intent-filter>
-            <action android:name="android.nfc.action.TECH_DISCOVERED" />
-            <category android:name="android.intent.category.DEFAULT" />
-        </intent-filter>
-        <intent-filter>
-            <action android:name="android.nfc.action.TAG_DISCOVERED" />
-            <category android:name="android.intent.category.DEFAULT" />
         </intent-filter>
         <!-- Deep linking estándar kitchy:// -->
         <intent-filter>

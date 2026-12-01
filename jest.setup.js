@@ -158,6 +158,20 @@ jest.mock('@react-native-ml-kit/barcode-scanning', () => {
   };
 });
 
+// Mock react-native-tts (motor TTS nativo)
+jest.mock('react-native-tts', () => ({
+  __esModule: true,
+  default: {
+    speak: jest.fn().mockResolvedValue('1'),
+    stop: jest.fn().mockResolvedValue(true),
+    getInitStatus: jest.fn().mockResolvedValue('success'),
+    setDefaultLanguage: jest.fn().mockResolvedValue(true),
+    setDefaultRate: jest.fn().mockResolvedValue(true),
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  },
+}));
+
 // Mock @react-native-voice/voice
 jest.mock('@react-native-voice/voice', () => ({
   __esModule: true,

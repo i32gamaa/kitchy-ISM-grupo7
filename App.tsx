@@ -58,6 +58,9 @@ const MainNavigator: React.FC = () => {
   );
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const availableHouses = useAppSelector((state) => state.auth.availableHouses);
+  // Ref para leer los hogares actuales dentro de los listeners NFC sin re-registrarlos en cada cambio
+  const availableHousesRef = useRef(availableHouses);
+  availableHousesRef.current = availableHouses;
 
   const [isSplashVisible, setIsSplashVisible] = useState(true);
   const [authView, setAuthView] = useState<'login' | 'register'>('login');
@@ -88,7 +91,7 @@ const MainNavigator: React.FC = () => {
           const session = await ApiService.getStoredSession();
           if (session && session.token) {
             // Usuario con sesión activa: saltar directamente a ShoppingListScreen
-            NfcService.handleRedirection(detected, dispatch, availableHouses);
+            NfcService.handleRedirection(detected, dispatch, availableHousesRef.current);
           } else {
             // Usuario con sesión cerrada: registrar como pendiente para redirigir tras el login
             dispatch(setPendingNfcRedirect(detected));
@@ -109,7 +112,7 @@ const MainNavigator: React.FC = () => {
     const cleanupNfc = NfcService.setupForegroundListener(async (parsed) => {
       const session = await ApiService.getStoredSession();
       if (session && session.token) {
-        NfcService.handleRedirection(parsed, dispatch, availableHouses);
+        NfcService.handleRedirection(parsed, dispatch, availableHousesRef.current);
       } else {
         dispatch(setPendingNfcRedirect(parsed));
         await NfcService.setPendingRedirect(parsed);
@@ -122,7 +125,7 @@ const MainNavigator: React.FC = () => {
     return () => {
       cleanupNfc();
     };
-  }, [dispatch, availableHouses]);
+  }, [dispatch]);
 
   // Hidratación Offline-First desde Caché Local (RNF3)
   useEffect(() => {

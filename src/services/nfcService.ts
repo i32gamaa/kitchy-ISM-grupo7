@@ -14,7 +14,7 @@
  */
 import { Vibration, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import NfcManager, { NfcTech, Ndef } from 'react-native-nfc-manager';
+import NfcManager, { NfcTech, NfcEvents, Ndef } from 'react-native-nfc-manager';
 import { HapticFeedback } from './haptics';
 import { sanitizeText } from '../utils/sanitizer';
 import { setActiveHouse } from '../store/authSlice';
@@ -297,7 +297,11 @@ class NfcServiceClass {
     HapticFeedback.impactAsync();
 
     // 2. Si el payload incluye un house_id válido, actualizar estado global de Redux y sincronizar SignalR en 0 ms
-    if (parsed.houseId) {
+    // Solo se cambia de hogar si el usuario pertenece a él: una etiqueta ajena no debe activar un hogar
+    // que el servidor rechazará (403) dejando la app vacía.
+    const belongsToUser =
+      !!parsed.houseId && Array.isArray(availableHouses) && availableHouses.some((h) => h?.id === parsed.houseId);
+    if (parsed.houseId && belongsToUser) {
       const houseId = parsed.houseId;
       dispatch(setActiveHouse(houseId));
 
@@ -424,12 +428,13 @@ class NfcServiceClass {
       const isSupp = await this.isSupported();
       if (!isSupp) return null;
 
-      // Consultar tag inicial de react-native-nfc-manager
+      // Etiqueta que lanzó la app (Android). Se limpia para que no se repita en el siguiente arranque.
       let rawTag: any = null;
-      if (typeof (NfcManager as any).getInitialTag === 'function') {
-        rawTag = await (NfcManager as any).getInitialTag();
-      } else if (typeof (NfcManager as any).getLaunchTagEvent === 'function') {
+      if (typeof (NfcManager as any).getLaunchTagEvent === 'function') {
         rawTag = await (NfcManager as any).getLaunchTagEvent();
+        if (rawTag && typeof (NfcManager as any).clearBackgroundTag === 'function') {
+          await (NfcManager as any).clearBackgroundTag().catch(() => {});
+        }
       }
 
       if (rawTag) {
@@ -457,32 +462,36 @@ class NfcServiceClass {
       }
     });
 
-    // 2. Listener de etiquetas NDEF vía NfcManager
-    try {
-      if (typeof (NfcManager as any).setEventListener === 'function') {
-        (NfcManager as any).setEventListener(NfcTech.Ndef, async (tag: any) => {
+    // 2. Lectura de etiquetas con la app abierta: evento DiscoverTag + registerTagEvent (API real de
+    //    react-native-nfc-manager; antes se registraba un listener sobre `NfcTech.Ndef`, que no es un evento y
+    //    nunca se disparaba). Se ignoran lecturas repetidas de la misma etiqueta en menos de 2 s.
+    let lastTag = { id: '', at: 0 };
+    const startForegroundReading = async () => {
+      try {
+        const { isSupported, isEnabled } = await this.init();
+        if (!isActive || !isSupported || !isEnabled) return;
+        (NfcManager as any).setEventListener(NfcEvents.DiscoverTag, (tag: any) => {
           if (!isActive) return;
-          try {
-            const parsed = parseNfcTag(tag);
-            onTagScanned(parsed);
-          } finally {
-            await this.stopTagDiscovery();
-          }
+          const now = Date.now();
+          const id = String(tag?.id ?? '');
+          if (id && id === lastTag.id && now - lastTag.at < 2000) return;
+          lastTag = { id, at: now };
+          onTagScanned(parseNfcTag(tag));
         });
+        await NfcManager.registerTagEvent();
+      } catch {
+        // Tablet sin chip o NFC desactivado: sin lectura física, los deep links siguen funcionando
       }
-    } catch {
-      // Silenciar si no está soportado
-    }
+    };
+    startForegroundReading();
 
     return () => {
       isActive = false;
       linkingSub.remove();
       try {
-        if (typeof (NfcManager as any).setEventListener === 'function') {
-          (NfcManager as any).setEventListener(NfcTech.Ndef, null);
-        }
+        (NfcManager as any).setEventListener?.(NfcEvents.DiscoverTag, null);
+        Promise.resolve(NfcManager.unregisterTagEvent()).catch(() => {});
       } catch {}
-      this.stopTagDiscovery();
     };
   }
 
