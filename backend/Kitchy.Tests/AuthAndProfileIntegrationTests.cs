@@ -18,6 +18,9 @@ namespace Kitchy.Tests
 {
     public class AuthAndProfileIntegrationTests
     {
+        // Clave exclusiva de tests: nunca se usa fuera de este proyecto ni coincide con ninguna clave real.
+        private const string TestSigningKey = "kitchy-tests-only-signing-key-0123456789abcdef";
+
         private (KitchyDbContext context, AuthService authService, UserService userService) CreateTestContext()
         {
             var options = new DbContextOptionsBuilder<KitchyDbContext>()
@@ -30,7 +33,7 @@ namespace Kitchy.Tests
 
             var inMemorySettings = new Dictionary<string, string?>
             {
-                { "Jwt:Key", "KitchySecretKeyForJwtAuthenticationUCO2026!SuperSecureJwtSigningKey" },
+                { "Jwt:Key", TestSigningKey },
                 { "Jwt:Issuer", "KitchyApi" },
                 { "Jwt:Audience", "KitchyMobileClient" }
             };
@@ -100,7 +103,7 @@ namespace Kitchy.Tests
                 ValidateAudience = true,
                 ValidAudience = "KitchyMobileClient",
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(AuthService.DefaultDemoSecret)),
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSigningKey)),
                 ValidateLifetime = true
             };
 
@@ -124,7 +127,7 @@ namespace Kitchy.Tests
         public void JwtValidation_ExpiredToken_IsRejected()
         {
             var tokenHandler = new JwtSecurityTokenHandler();
-            var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(AuthService.DefaultDemoSecret));
+            var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSigningKey));
             var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
             // Token emitido en el pasado y expirado
@@ -182,7 +185,7 @@ namespace Kitchy.Tests
                 ValidateAudience = true,
                 ValidAudience = "KitchyMobileClient",
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(AuthService.DefaultDemoSecret)),
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSigningKey)),
                 ValidateLifetime = true
             };
 
@@ -224,6 +227,46 @@ namespace Kitchy.Tests
             // Ahora el login debe funcionar con la nueva contraseña
             var loginOk = await authService.AuthenticateAsync(new LoginRequest("pwd_change@uco.es", "NuevaClaveSuper456!"));
             Assert.NotNull(loginOk.Token);
+        }
+
+        [Fact]
+        public void ResolveSigningKey_MissingKey_FailsFast()
+        {
+            IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+            var ex = Assert.Throws<InvalidOperationException>(() => AuthService.ResolveSigningKey(config));
+            Assert.Contains("Jwt:Key", ex.Message);
+        }
+
+        [Fact]
+        public void ResolveSigningKey_ShortKey_IsRejected()
+        {
+            IConfiguration config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { { "Jwt:Key", "corta" } })
+                .Build();
+            Assert.Throws<InvalidOperationException>(() => AuthService.ResolveSigningKey(config));
+        }
+
+        [Fact]
+        public void ResolveSigningKey_ValidKey_IsReturned()
+        {
+            IConfiguration config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { { "Jwt:Key", TestSigningKey } })
+                .Build();
+            Assert.Equal(TestSigningKey, AuthService.ResolveSigningKey(config));
+        }
+
+        [Fact]
+        public void GenerateJwtToken_WithoutConfiguredKey_Throws()
+        {
+            var options = new DbContextOptionsBuilder<KitchyDbContext>()
+                .UseInMemoryDatabase(databaseName: $"KitchyTestDb_{Guid.NewGuid()}")
+                .Options;
+            var context = new KitchyDbContext(options);
+            IConfiguration emptyConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+            var authService = new AuthService(new UserRepository(context), new HouseRepository(context), emptyConfig);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                authService.GenerateJwtToken("u1", "u1@uco.es", "Usuario Uno", new List<Guid>()));
         }
     }
 }

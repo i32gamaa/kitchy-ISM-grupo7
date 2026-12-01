@@ -21,7 +21,33 @@ namespace Kitchy.Services.Implementations
         private readonly IUserRepository _userRepo;
         private readonly IHouseRepository _houseRepo;
         private readonly IConfiguration _config;
-        public const string DefaultDemoSecret = "KitchySecretKeyForJwtAuthenticationUCO2026!SuperSecureJwtSigningKey";
+
+        // HS256 exige claves de al menos 256 bits; una clave más corta es trivial de romper por fuerza bruta.
+        public const int MinSigningKeyBytes = 32;
+
+        /// <summary>
+        /// Obtiene la clave de firma JWT exclusivamente de la configuración (user-secrets, variable de entorno
+        /// <c>Jwt__Key</c> o appsettings.Development.json no versionado). No existe valor por defecto a propósito:
+        /// una clave embebida en el código o en git permitiría a cualquiera firmar tokens válidos.
+        /// </summary>
+        public static string ResolveSigningKey(IConfiguration config)
+        {
+            var key = config["Jwt:Key"];
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new InvalidOperationException(
+                    "Falta la clave JWT (Jwt:Key). Configúrala con 'dotnet user-secrets set \"Jwt:Key\" \"<clave>\"' " +
+                    "o con la variable de entorno Jwt__Key. Ver GUIA_EJECUCION_EQUIPO.md.");
+            }
+
+            if (Encoding.UTF8.GetByteCount(key) < MinSigningKeyBytes)
+            {
+                throw new InvalidOperationException(
+                    $"La clave JWT (Jwt:Key) debe tener al menos {MinSigningKeyBytes} bytes para HS256.");
+            }
+
+            return key;
+        }
 
         public AuthService(IUserRepository userRepo, IHouseRepository houseRepo, IConfiguration config)
         {
@@ -175,7 +201,7 @@ namespace Kitchy.Services.Implementations
 
         public string GenerateJwtToken(string userId, string email, string fullName, List<Guid> houseIds)
         {
-            var secretKey = _config["Jwt:Key"] ?? DefaultDemoSecret;
+            var secretKey = ResolveSigningKey(_config);
             var issuer = _config["Jwt:Issuer"] ?? "KitchyApi";
             var audience = _config["Jwt:Audience"] ?? "KitchyMobileClient";
 

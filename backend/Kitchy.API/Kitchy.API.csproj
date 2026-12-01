@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Habilita 'dotnet user-secrets' en Development para guardar Jwt:Key fuera del repositorio -->
+    <UserSecretsId>kitchy-api-7c1f2b9e-4d3a-4e8b-9a61-2f5d8c0e1a47</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

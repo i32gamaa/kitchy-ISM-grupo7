@@ -65,7 +65,8 @@ builder.Services.AddScoped<IHouseCollaborationNotifier, HouseCollaborationNotifi
 builder.Services.AddSignalR();
 
 // 5. JWT Authentication & Cybersecurity By Design (RNF5)
-var jwtKey = builder.Configuration["Jwt:Key"] ?? AuthService.DefaultDemoSecret;
+// Fail-fast: la API no arranca sin una clave JWT válida fuera del repositorio.
+var jwtKey = AuthService.ResolveSigningKey(builder.Configuration);
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "KitchyApi";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "KitchyMobileClient";
 
