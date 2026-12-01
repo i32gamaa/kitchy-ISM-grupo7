@@ -94,7 +94,7 @@ namespace Kitchy.API.Controllers
         [Consumes("multipart/form-data")]
         public async Task<ActionResult<HouseMessageDto>> UploadMediaMessage(
             Guid houseId,
-            [FromForm] IFormFile file,
+            IFormFile file,
             [FromForm] string? content = null)
         {
             if (!await ValidateHouseAccessAsync(_houseRepo, houseId))
