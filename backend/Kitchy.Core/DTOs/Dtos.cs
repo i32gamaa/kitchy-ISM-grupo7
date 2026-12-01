@@ -234,7 +234,7 @@ namespace Kitchy.Core.DTOs
     );
 
     public record CompleteCookingRequestDto(
-        int ServingsMultiplier = 1
+        decimal ServingsMultiplier = 1
     );
 
     public record CompleteCookingResultDto(

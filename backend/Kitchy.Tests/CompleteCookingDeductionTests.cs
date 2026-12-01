@@ -17,7 +17,7 @@ namespace Kitchy.Tests
         private static readonly Guid House = Guid.NewGuid();
 
         private static async Task<(Mock<IInventoryRepository> inv, CompleteCookingResultDto result)> RunAsync(
-            List<RecipeIngredient> ingredients, List<InventoryItem> stock, int multiplier = 1)
+            List<RecipeIngredient> ingredients, List<InventoryItem> stock, decimal multiplier = 1)
         {
             var recipe = new Recipe { Id = Guid.NewGuid(), HouseId = House, Title = "Test", Ingredients = ingredients };
             var recipes = new Mock<IRecipeRepository>();
@@ -96,6 +96,25 @@ namespace Kitchy.Tests
 
             Assert.Equal(1, result.ItemsDeductedCount);
             Assert.Equal(1.5m, leche.Quantity);
+        }
+
+        [Fact]
+        public async Task FractionalMultiplier_HalvesTheRecipe()
+        {
+            var arroz = Item("Arroz", 1000, "g");
+            var (_, result) = await RunAsync(new() { Ing("Arroz", 200, "g") }, new() { arroz }, multiplier: 0.5m);
+
+            Assert.Equal(1, result.ItemsDeductedCount);
+            Assert.Equal(900, arroz.Quantity);
+        }
+
+        [Fact]
+        public async Task AbsurdMultiplier_IsClamped()
+        {
+            var arroz = Item("Arroz", 100000, "g");
+            await RunAsync(new() { Ing("Arroz", 100, "g") }, new() { arroz }, multiplier: 1000m);
+
+            Assert.Equal(100000 - 100 * 50, arroz.Quantity);
         }
     }
 }

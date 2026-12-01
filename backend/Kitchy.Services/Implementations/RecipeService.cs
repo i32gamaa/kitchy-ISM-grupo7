@@ -250,7 +250,8 @@ namespace Kitchy.Services.Implementations
 
             var inventoryItems = await _inventoryRepo.GetByHouseAsync(houseId);
             var deductedSummary = new List<string>();
-            int multiplier = Math.Max(1, dto.ServingsMultiplier);
+            // Factor sobre las cantidades de la receta (personas que comen / raciones base). Acotado para evitar valores absurdos.
+            decimal multiplier = Math.Clamp(dto.ServingsMultiplier, 0.1m, 50m);
 
             foreach (var req in recipe.Ingredients)
             {

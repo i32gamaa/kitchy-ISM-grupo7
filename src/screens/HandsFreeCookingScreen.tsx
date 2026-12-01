@@ -34,6 +34,7 @@ import { RecipeService } from '../services/recipeService';
 import { ApiService } from '../services/api';
 import { HapticFeedback } from '../services/haptics';
 import { parseRecipeVoiceCommand } from '../utils/recipeVoiceCommands';
+import { cookingScaleFactor } from '../utils/recipeScale';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -217,7 +218,8 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
     const result = await RecipeService.completeCooking(
       activeRecipe.id,
       houseId,
-      recipesState.servingsMultiplier
+      // servingsMultiplier del store son PERSONAS; el servidor espera el factor sobre las raciones de la receta
+      cookingScaleFactor(recipesState.servingsMultiplier, activeRecipe.servings)
     );
 
     if (!result) {
@@ -651,7 +653,7 @@ export const HandsFreeCookingScreen: React.FC<HandsFreeCookingScreenProps> = ({ 
               {activeRecipe.title}
             </Text>
             <Text style={styles.recipeSubtitleLabel}>
-              {activeRecipe.subtitle || `${activeRecipe.servings * recipesState.servingsMultiplier} personas · Con lo que tienes en casa`}
+              {activeRecipe.subtitle || `${recipesState.servingsMultiplier} personas · Con lo que tienes en casa`}
             </Text>
           </View>
         </View>
