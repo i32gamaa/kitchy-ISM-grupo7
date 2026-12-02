@@ -74,6 +74,8 @@ namespace Kitchy.Core.Interfaces
     public interface IHouseMessageRepository
     {
         Task<List<HouseMessage>> GetMessagesAsync(Guid houseId, DateTime? cursor, int limit = 30);
+        /// <summary>Mensajes de UN hogar por id (para resolver las citas de las respuestas sin mezclar hogares).</summary>
+        Task<List<HouseMessage>> GetByIdsAsync(Guid houseId, IEnumerable<Guid> ids);
         Task<HouseMessage> AddMessageAsync(HouseMessage message);
         Task<List<UserHouse>> GetHouseMembersAsync(Guid houseId);
     }

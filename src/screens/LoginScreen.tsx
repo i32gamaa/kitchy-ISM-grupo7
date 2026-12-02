@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
 } from 'react-native';
 import { Colors, Typography } from '../theme';
+import {
+  KeyboardAwareScrollView,
+  KeyboardAwareScrollViewHandle,
+} from '../components/KeyboardAwareScrollView';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { setCurrentTab, setPendingNfcRedirect } from '../store/hardwareSlice';
@@ -37,17 +39,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
 }) => {
   const dispatch = useAppDispatch();
-  const pendingNfc = useAppSelector((state) => state.hardware.pendingNfcRedirect);
+  const pendingNfc = useAppSelector(state => state.hardware.pendingNfcRedirect);
   const [email, setEmail] = useState(__DEV__ ? 'aleja@uco.es' : '');
   const [password, setPassword] = useState(__DEV__ ? 'Kitchy2026!' : '');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const scrollRef = useRef<KeyboardAwareScrollViewHandle>(null);
+  const passwordRef = useRef<any>(null);
+  // Horizontal (móvil girado / tablet): logo a la izquierda y formulario a la derecha, sin apilar todo en vertical
+  const { isLandscape, isShort, width } = useBreakpoint();
+  const twoColumns = isLandscape && width >= 600;
+
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
       KitchyAlert.show(
         'Campos incompletos',
-        'Por favor introduce tu correo electrónico y contraseña.'
+        'Por favor introduce tu correo electrónico y contraseña.',
       );
       return;
     }
@@ -62,11 +70,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           email: response.email,
           fullName: response.fullName,
           defaultHouseId: response.defaultHouseId,
-        })
+        }),
       );
 
       // Hogares e inventario reales del usuario (nunca los datos de demostración de Redux)
-      const houses = await bootstrapSessionData(dispatch, response.defaultHouseId);
+      const houses = await bootstrapSessionData(
+        dispatch,
+        response.defaultHouseId,
+      );
 
       // Si el usuario escaneó una etiqueta NFC previamente estando deslogueado,
       // redirigir directamente a la Lista de la Compra y enfocar el input
@@ -87,7 +98,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         'Error de inicio de sesión',
         error instanceof AuthApiError
           ? error.message
-          : 'No fue posible iniciar sesión. Inténtalo de nuevo.'
+          : 'No fue posible iniciar sesión. Inténtalo de nuevo.',
       );
     } finally {
       setIsLoading(false);
@@ -110,27 +121,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* Overlay oscuro para garantizar legibilidad y profundidad visual */}
       <View style={styles.darkBackdropOverlay}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.avoidingContainer}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
+        <View style={styles.avoidingContainer}>
+          <KeyboardAwareScrollView
+            ref={scrollRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              twoColumns && styles.scrollContentRow,
+              isShort && styles.scrollContentShort,
+            ]}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
           >
             {/* Cabecera con Logotipo Kitchy Oficial Transparente */}
-            <View style={styles.headerArea}>
+            <View
+              style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
+            >
               <Image
                 source={require('../assets/images/logo_splash.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
               />
-              <Text style={styles.appTagline}>• T U  C O C I N A  I N T E L I G E N T E •</Text>
+              <Text style={styles.appTagline}>
+                • T U C O C I N A I N T E L I G E N T E •
+              </Text>
             </View>
 
             {/* Tarjeta Glassmorphism de Autenticación */}
-            <View style={styles.glassCard}>
+            <View
+              style={[
+                styles.glassCard,
+                twoColumns ? styles.cardSide : styles.cardCentered,
+              ]}
+            >
               <Text style={styles.cardTitle}>Iniciar Sesión</Text>
               <Text style={styles.cardSubtitle}>
                 Accede a la despensa y recetario de tu hogar
@@ -149,6 +170,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
+                    blurOnSubmit={false}
                   />
                 </View>
               </View>
@@ -165,6 +190,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     placeholderTextColor="#6B7280"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
+                    ref={passwordRef}
+                    returnKeyType="done"
+                    onSubmitEditing={handleLogin}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
                   />
                   <TouchableOpacity
                     style={styles.showPasswordBtn}
@@ -180,61 +209,61 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               {/* Selector Rápido de Cuentas Demo UCO */}
               {__DEV__ && (
-              <View style={styles.demoPillsArea}>
-                <Text style={styles.demoTitle}>Acceso Rápido Demo UCO:</Text>
-                <View style={styles.demoRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.demoPill,
-                      email === 'aleja@uco.es' && styles.demoPillActive,
-                    ]}
-                    onPress={() => handleQuickDemoLogin('aleja@uco.es')}
-                  >
-                    <Text
+                <View style={styles.demoPillsArea}>
+                  <Text style={styles.demoTitle}>Acceso Rápido Demo UCO:</Text>
+                  <View style={styles.demoRow}>
+                    <TouchableOpacity
                       style={[
-                        styles.demoPillText,
-                        email === 'aleja@uco.es' && styles.demoPillTextActive,
+                        styles.demoPill,
+                        email === 'aleja@uco.es' && styles.demoPillActive,
                       ]}
+                      onPress={() => handleQuickDemoLogin('aleja@uco.es')}
                     >
-                      Alejandro
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.demoPillText,
+                          email === 'aleja@uco.es' && styles.demoPillTextActive,
+                        ]}
+                      >
+                        Alejandro
+                      </Text>
+                    </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[
-                      styles.demoPill,
-                      email === 'jp@uco.es' && styles.demoPillActive,
-                    ]}
-                    onPress={() => handleQuickDemoLogin('jp@uco.es')}
-                  >
-                    <Text
+                    <TouchableOpacity
                       style={[
-                        styles.demoPillText,
-                        email === 'jp@uco.es' && styles.demoPillTextActive,
+                        styles.demoPill,
+                        email === 'jp@uco.es' && styles.demoPillActive,
                       ]}
+                      onPress={() => handleQuickDemoLogin('jp@uco.es')}
                     >
-                      JP
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.demoPillText,
+                          email === 'jp@uco.es' && styles.demoPillTextActive,
+                        ]}
+                      >
+                        JP
+                      </Text>
+                    </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[
-                      styles.demoPill,
-                      email === 'david@uco.es' && styles.demoPillActive,
-                    ]}
-                    onPress={() => handleQuickDemoLogin('david@uco.es')}
-                  >
-                    <Text
+                    <TouchableOpacity
                       style={[
-                        styles.demoPillText,
-                        email === 'david@uco.es' && styles.demoPillTextActive,
+                        styles.demoPill,
+                        email === 'david@uco.es' && styles.demoPillActive,
                       ]}
+                      onPress={() => handleQuickDemoLogin('david@uco.es')}
                     >
-                      David
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.demoPillText,
+                          email === 'david@uco.es' && styles.demoPillTextActive,
+                        ]}
+                      >
+                        David
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
               )}
 
               {/* Botón Principal: Entrar */}
@@ -263,8 +292,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <Text style={styles.switchAuthAction}>Regístrate gratis</Text>
               </TouchableOpacity>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </View>
     </View>
   );
@@ -281,6 +310,29 @@ const styles = StyleSheet.create({
   },
   avoidingContainer: {
     flex: 1,
+  },
+  scrollContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 40,
+    paddingHorizontal: 40,
+  },
+  scrollContentShort: {
+    paddingVertical: 12,
+  },
+  headerAreaSide: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  cardSide: {
+    flex: 1,
+    maxWidth: 520,
+  },
+  cardCentered: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollContent: {
     flexGrow: 1,

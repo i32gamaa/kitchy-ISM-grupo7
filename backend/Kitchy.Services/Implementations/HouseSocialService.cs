@@ -61,6 +61,46 @@ namespace Kitchy.Services.Implementations
             return members;
         }
 
+        private const int ReplySnippetMaxLength = 140;
+
+        /// <summary>
+        /// La referencia a la respuesta se guarda en la columna de metadatos existente ({"ReplyToMessageId": "..."}) en vez de
+        /// una columna nueva: la base de datos se crea con EnsureCreated (sin migraciones) y una columna nueva rompería
+        /// las bases ya existentes.
+        /// </summary>
+        private static Guid? ReadReplyId(HouseMessage m)
+        {
+            if (m.MessageType != "TEXT" || string.IsNullOrEmpty(m.ActionMetadataJson)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(m.ActionMetadataJson);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("ReplyToMessageId", out var p) &&
+                    p.ValueKind == JsonValueKind.String &&
+                    Guid.TryParse(p.GetString(), out var id))
+                {
+                    return id;
+                }
+            }
+            catch
+            {
+                // metadatos que no son de una respuesta
+            }
+            return null;
+        }
+
+        private async Task<HouseMessageReplyDto> BuildReplyAsync(HouseMessage target)
+        {
+            var author = target.Sender ?? await _userRepo.GetByIdAsync(target.SenderId);
+            var text = (target.Content ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                text = target.MessageType == "IMAGE" ? "Foto" : target.MessageType == "VIDEO" ? "Vídeo" : "Acción";
+            }
+            if (text.Length > ReplySnippetMaxLength) text = text.Substring(0, ReplySnippetMaxLength).TrimEnd() + "…";
+            return new HouseMessageReplyDto(target.Id, author?.FullName ?? target.SenderId, text);
+        }
+
         public async Task<List<HouseMessageDto>> GetMessagesAsync(Guid houseId, string currentUserId, DateTime? cursor, int limit = 30)
         {
             var isMember = await _houseRepo.IsUserInHouseAsync(currentUserId, houseId);
@@ -72,11 +112,20 @@ namespace Kitchy.Services.Implementations
             var messages = await _messageRepo.GetMessagesAsync(houseId, cursor, limit);
             var dtos = new List<HouseMessageDto>();
 
+            var replyIds = messages.Select(ReadReplyId).Where(id => id.HasValue).Select(id => id!.Value).ToList();
+            var replyTargets = (await _messageRepo.GetByIdsAsync(houseId, replyIds)).ToDictionary(t => t.Id);
+
             foreach (var m in messages)
             {
                 var sender = m.Sender ?? await _userRepo.GetByIdAsync(m.SenderId);
                 HouseMessageActionMetadataDto? metadata = null;
-                if (!string.IsNullOrEmpty(m.ActionMetadataJson))
+                var replyId = ReadReplyId(m);
+                HouseMessageReplyDto? replyTo = null;
+                if (replyId.HasValue && replyTargets.TryGetValue(replyId.Value, out var replyTarget))
+                {
+                    replyTo = await BuildReplyAsync(replyTarget);
+                }
+                if (!replyId.HasValue && !string.IsNullOrEmpty(m.ActionMetadataJson))
                 {
                     try
                     {
@@ -102,7 +151,8 @@ namespace Kitchy.Services.Implementations
                     MediaUrl: m.MediaUrl,
                     MediaThumbnailUrl: m.MediaThumbnailUrl,
                     ActionMetadata: metadata,
-                    CreatedAt: m.CreatedAt
+                    CreatedAt: m.CreatedAt,
+                    ReplyTo: replyTo
                 ));
             }
 
@@ -120,6 +170,13 @@ namespace Kitchy.Services.Implementations
             var user = await _userRepo.GetByIdAsync(currentUserId);
             var sanitizedContent = InputSanitizer.Sanitize(dto.Content ?? string.Empty);
 
+            // Respuesta a otro mensaje: solo si existe y es de ESTE hogar (nunca se cita un mensaje de otro hogar)
+            HouseMessage? replyTarget = null;
+            if (dto.ReplyToMessageId.HasValue && (dto.MessageType ?? "TEXT") == "TEXT")
+            {
+                replyTarget = (await _messageRepo.GetByIdsAsync(houseId, new[] { dto.ReplyToMessageId.Value })).FirstOrDefault();
+            }
+
             var message = new HouseMessage
             {
                 HouseId = houseId,
@@ -128,11 +185,14 @@ namespace Kitchy.Services.Implementations
                 Content = sanitizedContent,
                 MediaUrl = dto.MediaUrl,
                 MediaThumbnailUrl = dto.MediaThumbnailUrl,
-                ActionMetadataJson = dto.ActionMetadata != null ? JsonSerializer.Serialize(dto.ActionMetadata) : null,
+                ActionMetadataJson = replyTarget != null
+                    ? JsonSerializer.Serialize(new { ReplyToMessageId = replyTarget.Id })
+                    : (dto.ActionMetadata != null ? JsonSerializer.Serialize(dto.ActionMetadata) : null),
                 CreatedAt = DateTime.UtcNow
             };
 
             var added = await _messageRepo.AddMessageAsync(message);
+            var replyDto = replyTarget != null ? await BuildReplyAsync(replyTarget) : null;
 
             var resultDto = new HouseMessageDto(
                 Id: added.Id,
@@ -144,8 +204,9 @@ namespace Kitchy.Services.Implementations
                 Content: added.Content,
                 MediaUrl: added.MediaUrl,
                 MediaThumbnailUrl: added.MediaThumbnailUrl,
-                ActionMetadata: dto.ActionMetadata,
-                CreatedAt: added.CreatedAt
+                ActionMetadata: replyTarget != null ? null : dto.ActionMetadata,
+                CreatedAt: added.CreatedAt,
+                ReplyTo: replyDto
             );
 
             // Emit live via SignalR

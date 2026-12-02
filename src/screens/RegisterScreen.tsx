@@ -1,18 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  ImageBackground,
   Image,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
 } from 'react-native';
 import { Colors, Typography } from '../theme';
+import {
+  KeyboardAwareScrollView,
+  KeyboardAwareScrollViewHandle,
+} from '../components/KeyboardAwareScrollView';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useAppDispatch } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { bootstrapSessionData } from '../services/sessionBootstrap';
@@ -42,11 +43,18 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const scrollRef = useRef<KeyboardAwareScrollViewHandle>(null);
+  const emailRef = useRef<any>(null);
+  const passwordRef = useRef<any>(null);
+  const confirmRef = useRef<any>(null);
+  const { isLandscape, isShort, width } = useBreakpoint();
+  const twoColumns = isLandscape && width >= 600;
+
   const handleRegister = async () => {
     if (!fullName.trim() || !email.trim() || !password.trim()) {
       KitchyAlert.show(
         'Campos incompletos',
-        'Por favor completa todos los campos del formulario.'
+        'Por favor completa todos los campos del formulario.',
       );
       return;
     }
@@ -54,7 +62,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
     if (password.length < 6) {
       KitchyAlert.show(
         'Contraseña débil',
-        'La contraseña debe contener al menos 6 caracteres por seguridad.'
+        'La contraseña debe contener al menos 6 caracteres por seguridad.',
       );
       return;
     }
@@ -62,7 +70,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
     if (password !== confirmPassword) {
       KitchyAlert.show(
         'Las contraseñas no coinciden',
-        'Asegúrate de que ambas contraseñas escritas sean exactamente iguales.'
+        'Asegúrate de que ambas contraseñas escritas sean exactamente iguales.',
       );
       return;
     }
@@ -72,7 +80,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
       const response = await ApiService.register(
         email.trim(),
         password,
-        fullName.trim()
+        fullName.trim(),
       );
       dispatch(
         setCredentials({
@@ -81,13 +89,13 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           email: response.email,
           fullName: response.fullName,
           defaultHouseId: response.defaultHouseId,
-        })
+        }),
       );
       // Cuenta nueva = sin hogar: se limpian los datos de demostración y se invita a crear o unirse a uno
       await bootstrapSessionData(dispatch, response.defaultHouseId);
       KitchyAlert.show(
         '¡Registro completado!',
-        `Bienvenido a Kitchy, ${response.fullName}. Crea tu hogar o únete a uno con un código de invitación.`
+        `Bienvenido a Kitchy, ${response.fullName}. Crea tu hogar o únete a uno con un código de invitación.`,
       );
       onRegisterSuccess();
     } catch (error) {
@@ -95,7 +103,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         'Error en el registro',
         error instanceof AuthApiError
           ? error.message
-          : 'No fue posible completar el registro. Inténtalo de nuevo.'
+          : 'No fue posible completar el registro. Inténtalo de nuevo.',
       );
     } finally {
       setIsLoading(false);
@@ -110,27 +118,37 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         resizeMode="cover"
       />
       <View style={styles.darkBackdropOverlay}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.avoidingContainer}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
+        <View style={styles.avoidingContainer}>
+          <KeyboardAwareScrollView
+            ref={scrollRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              twoColumns && styles.scrollContentRow,
+              isShort && styles.scrollContentShort,
+            ]}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
           >
             {/* Cabecera con Logotipo Kitchy Oficial Transparente */}
-            <View style={styles.headerArea}>
+            <View
+              style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
+            >
               <Image
                 source={require('../assets/images/logo_splash.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
               />
-              <Text style={styles.appTagline}>• T U  C O C I N A  I N T E L I G E N T E •</Text>
+              <Text style={styles.appTagline}>
+                • T U C O C I N A I N T E L I G E N T E •
+              </Text>
             </View>
 
             {/* Tarjeta Glassmorphism de Registro */}
-            <View style={styles.glassCard}>
+            <View
+              style={[
+                styles.glassCard,
+                twoColumns ? styles.cardSide : styles.cardCentered,
+              ]}
+            >
               <Text style={styles.cardTitle}>Crear Cuenta</Text>
               <Text style={styles.cardSubtitle}>
                 Regístrate para colaborar en tiempo real con tus compañeros
@@ -146,6 +164,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     onChangeText={setFullName}
                     placeholder="ej. Alejandro Gallardo"
                     placeholderTextColor="#6B7280"
+                    returnKeyType="next"
+                    onSubmitEditing={() => emailRef.current?.focus()}
+                    blurOnSubmit={false}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
                     autoCapitalize="words"
                   />
                 </View>
@@ -161,6 +183,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     onChangeText={setEmail}
                     placeholder="ej. usuario@uco.es"
                     placeholderTextColor="#6B7280"
+                    ref={emailRef}
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    blurOnSubmit={false}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -170,7 +197,9 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
               {/* Input: Contraseña */}
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>CONTRASEÑA (MÍN. 6 CARACTERES)</Text>
+                <Text style={styles.inputLabel}>
+                  CONTRASEÑA (MÍN. 6 CARACTERES)
+                </Text>
                 <View style={styles.inputWrapper}>
                   <TextInput
                     style={styles.inputField}
@@ -178,6 +207,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     onChangeText={setPassword}
                     placeholder="Crea una contraseña segura"
                     placeholderTextColor="#6B7280"
+                    ref={passwordRef}
+                    returnKeyType="next"
+                    onSubmitEditing={() => confirmRef.current?.focus()}
+                    blurOnSubmit={false}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                   />
@@ -203,6 +237,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     onChangeText={setConfirmPassword}
                     placeholder="Repite tu contraseña"
                     placeholderTextColor="#6B7280"
+                    ref={confirmRef}
+                    returnKeyType="done"
+                    onSubmitEditing={handleRegister}
+                    onFocus={() => scrollRef.current?.scrollToFocusedInput()}
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                   />
@@ -235,8 +273,8 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                 <Text style={styles.switchAuthAction}>Inicia sesión</Text>
               </TouchableOpacity>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </View>
     </View>
   );
@@ -253,6 +291,29 @@ const styles = StyleSheet.create({
   },
   avoidingContainer: {
     flex: 1,
+  },
+  scrollContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 40,
+    paddingHorizontal: 40,
+  },
+  scrollContentShort: {
+    paddingVertical: 12,
+  },
+  headerAreaSide: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  cardSide: {
+    flex: 1,
+    maxWidth: 520,
+  },
+  cardCentered: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollContent: {
     flexGrow: 1,

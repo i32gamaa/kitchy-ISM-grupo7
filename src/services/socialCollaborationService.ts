@@ -16,6 +16,18 @@ import {
 import { HouseMember, HouseMessage, InventoryDelta, Recipe } from '../types';
 import { AUTH_TOKEN_KEY, API_BASE_URL } from './api';
 
+/** El servidor devuelve la cita como `replyTo`; la interfaz la usa como `replyToMessage`. */
+export function normalizeServerMessage(raw: any): HouseMessage {
+  if (!raw) return raw;
+  const { replyTo, ...rest } = raw;
+  return replyTo && !rest.replyToMessage
+    ? { ...rest, replyToMessage: replyTo }
+    : rest;
+}
+
+const GUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class SocialCollaborationService {
   private static connection: signalR.HubConnection | null = null;
   private static currentHouseId: string | null = null;
@@ -23,7 +35,10 @@ export class SocialCollaborationService {
   private static connectingHouseId: string | null = null;
 
   public static async initConnection(houseId: string): Promise<boolean> {
-    if (this.currentHouseId === houseId && this.connection?.state === signalR.HubConnectionState.Connected) {
+    if (
+      this.currentHouseId === houseId &&
+      this.connection?.state === signalR.HubConnectionState.Connected
+    ) {
       return true;
     }
 
@@ -40,7 +55,6 @@ export class SocialCollaborationService {
   }
 
   private static async openConnection(houseId: string): Promise<boolean> {
-
     if (this.connection) {
       try {
         await this.connection.stop();
@@ -56,9 +70,12 @@ export class SocialCollaborationService {
       this.connection = new signalR.HubConnectionBuilder()
         .withUrl(`${API_BASE_URL}/hubs/house-collaboration`, {
           // Se lee en cada (re)conexión: un token capturado una sola vez caduca o queda obsoleto tras un nuevo login
-          accessTokenFactory: async () => (await AsyncStorage.getItem(AUTH_TOKEN_KEY)) || '',
+          accessTokenFactory: async () =>
+            (await AsyncStorage.getItem(AUTH_TOKEN_KEY)) || '',
           skipNegotiation: false,
-          transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
+          transport:
+            signalR.HttpTransportType.WebSockets |
+            signalR.HttpTransportType.LongPolling,
         })
         .withAutomaticReconnect()
         .configureLogging(signalR.LogLevel.None)
@@ -66,7 +83,7 @@ export class SocialCollaborationService {
 
       // Register Incoming Handlers
       this.connection.on('ReceiveChatMessage', (message: HouseMessage) => {
-        store.dispatch(receiveIncomingMessage(message));
+        store.dispatch(receiveIncomingMessage(normalizeServerMessage(message)));
       });
 
       this.connection.on('SyncInventoryState', (delta: InventoryDelta) => {
@@ -74,7 +91,7 @@ export class SocialCollaborationService {
       });
 
       this.connection.on('MemberPresenceUpdated', (members: any[]) => {
-        const mappedMembers: HouseMember[] = members.map((m) => ({
+        const mappedMembers: HouseMember[] = members.map(m => ({
           userId: m.userId || m.UserId,
           fullName: m.fullName || m.FullName,
           avatarUrl: m.avatarUrl || m.AvatarUrl,
@@ -83,7 +100,9 @@ export class SocialCollaborationService {
           joinedAt: m.joinedAt || m.JoinedAt || new Date().toISOString(),
         }));
         store.dispatch(setMembers(mappedMembers));
-        const onlineIds = mappedMembers.filter((m) => m.isOnline).map((m) => m.userId);
+        const onlineIds = mappedMembers
+          .filter(m => m.isOnline)
+          .map(m => m.userId);
         store.dispatch(updateOnlinePresence(onlineIds));
       });
 
@@ -120,9 +139,11 @@ export class SocialCollaborationService {
     senderId: string,
     senderName: string,
     targetStore = store,
-    replyToMessage?: HouseMessage['replyToMessage']
+    replyToMessage?: HouseMessage['replyToMessage'],
   ): Promise<HouseMessage> {
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const tempId = `temp-${Date.now()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)}`;
     const optimisticMessage: HouseMessage = {
       id: tempId,
       houseId,
@@ -141,21 +162,37 @@ export class SocialCollaborationService {
     // 2. Transmisión a Backend
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/houses/${houseId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            content,
+            messageType: 'TEXT',
+            // El servidor guarda la respuesta y devuelve la cita; los mensajes aún locales (sin GUID) no se pueden citar
+            ...(replyToMessage?.id && GUID_REGEX.test(replyToMessage.id)
+              ? { replyToMessageId: replyToMessage.id }
+              : {}),
+          }),
         },
-        body: JSON.stringify({
-          content,
-          messageType: 'TEXT',
-        }),
-      });
+      );
 
       if (response.ok) {
-        const confirmed: HouseMessage = await response.json();
-        targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: confirmed }));
+        const serverMessage: HouseMessage = normalizeServerMessage(
+          await response.json(),
+        );
+        // Si el servidor no devolvió la cita (p. ej. el original aún no estaba guardado) se conserva la local
+        const confirmed: HouseMessage = {
+          ...serverMessage,
+          replyToMessage: serverMessage.replyToMessage ?? replyToMessage,
+        };
+        targetStore.dispatch(
+          confirmMessageSent({ tempId, confirmedMessage: confirmed }),
+        );
         return confirmed;
       }
     } catch {
@@ -168,7 +205,9 @@ export class SocialCollaborationService {
       id: `local-${Date.now()}`,
       status: 'sent',
     };
-    targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }));
+    targetStore.dispatch(
+      confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }),
+    );
     return confirmedLocal;
   }
 
@@ -181,10 +220,16 @@ export class SocialCollaborationService {
     senderId: string,
     senderName: string,
     targetPersons: number = 2,
-    targetStore = store
+    targetStore = store,
   ): Promise<HouseMessage> {
-    const tempId = `temp-recipe-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    const content = `¡Mirad qué receta propongo cocinar hoy!: "${recipe.title}" (${targetPersons} ${targetPersons === 1 ? 'persona' : 'personas'} · ${recipe.totalTimeMinutes} min)`;
+    const tempId = `temp-recipe-${Date.now()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)}`;
+    const content = `¡Mirad qué receta propongo cocinar hoy!: "${
+      recipe.title
+    }" (${targetPersons} ${targetPersons === 1 ? 'persona' : 'personas'} · ${
+      recipe.totalTimeMinutes
+    } min)`;
     const optimisticMessage: HouseMessage = {
       id: tempId,
       houseId,
@@ -203,22 +248,30 @@ export class SocialCollaborationService {
     // 2. Transmisión a Backend
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/houses/${houseId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            content,
+            messageType: 'RECIPE_CARD',
+            recipeData: recipe,
+          }),
         },
-        body: JSON.stringify({
-          content,
-          messageType: 'RECIPE_CARD',
-          recipeData: recipe,
-        }),
-      });
+      );
 
       if (response.ok) {
         const confirmed: HouseMessage = await response.json();
-        targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: { ...confirmed, recipeData: recipe } }));
+        targetStore.dispatch(
+          confirmMessageSent({
+            tempId,
+            confirmedMessage: { ...confirmed, recipeData: recipe },
+          }),
+        );
         return confirmed;
       }
     } catch {
@@ -231,7 +284,9 @@ export class SocialCollaborationService {
       id: `local-recipe-${Date.now()}`,
       status: 'sent',
     };
-    targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }));
+    targetStore.dispatch(
+      confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }),
+    );
     return confirmedLocal;
   }
 
@@ -244,10 +299,13 @@ export class SocialCollaborationService {
     content?: string,
     senderId = '',
     senderName = 'Tú',
-    targetStore = store
+    targetStore = store,
   ): Promise<HouseMessage> {
     const tempId = `temp-media-${Date.now()}`;
-    const isVideo = media.isVideo || media.type.startsWith('video/') || media.fileName.endsWith('.mp4');
+    const isVideo =
+      media.isVideo ||
+      media.type.startsWith('video/') ||
+      media.fileName.endsWith('.mp4');
 
     const optimisticMessage: HouseMessage = {
       id: tempId,
@@ -279,17 +337,22 @@ export class SocialCollaborationService {
         formData.append('content', content);
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/messages/upload`, {
-        method: 'POST',
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/houses/${houseId}/messages/upload`,
+        {
+          method: 'POST',
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: formData,
         },
-        body: formData,
-      });
+      );
 
       if (response.ok) {
         const confirmed: HouseMessage = await response.json();
-        targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: confirmed }));
+        targetStore.dispatch(
+          confirmMessageSent({ tempId, confirmedMessage: confirmed }),
+        );
         return confirmed;
       }
     } catch {
@@ -301,7 +364,9 @@ export class SocialCollaborationService {
       id: `local-media-${Date.now()}`,
       status: 'sent',
     };
-    targetStore.dispatch(confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }));
+    targetStore.dispatch(
+      confirmMessageSent({ tempId, confirmedMessage: confirmedLocal }),
+    );
     return confirmedLocal;
   }
 
@@ -318,7 +383,7 @@ export class SocialCollaborationService {
     userId = '',
     userName = 'Tú',
     imageUrl?: string,
-    targetStore = store
+    targetStore = store,
   ): Promise<void> {
     // 1. Optimistic UI: Descontar inmediatamente de Redux (0 ms)
     targetStore.dispatch(consumeProductOptimistic({ id: itemId, quantity }));
@@ -353,14 +418,17 @@ export class SocialCollaborationService {
     // 3. Notificar backend vía REST
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      await fetch(`${API_BASE_URL}/api/inventory/${itemId}/consume?houseId=${houseId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      await fetch(
+        `${API_BASE_URL}/api/inventory/${itemId}/consume?houseId=${houseId}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ quantity }),
         },
-        body: JSON.stringify({ quantity }),
-      });
+      );
     } catch {
       // Fallback tolerante
     }
@@ -372,11 +440,14 @@ export class SocialCollaborationService {
   public static async fetchMembers(houseId: string): Promise<HouseMember[]> {
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/members`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/houses/${houseId}/members`,
+        {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
         },
-      });
+      );
       if (response.ok) {
         const members: HouseMember[] = await response.json();
         store.dispatch(setMembers(members));
@@ -394,20 +465,31 @@ export class SocialCollaborationService {
   public static async fetchMessages(houseId: string): Promise<HouseMessage[]> {
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      const response = await fetch(`${API_BASE_URL}/api/houses/${houseId}/messages?limit=30`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/houses/${houseId}/messages?limit=30`,
+        {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
         },
-      });
+      );
       if (response.ok) {
-        const serverMessages: HouseMessage[] = await response.json();
+        const serverMessages: HouseMessage[] = (
+          (await response.json()) as any[]
+        ).map(normalizeServerMessage);
         // Se conservan solo los mensajes optimistas aún sin confirmar DEL MISMO hogar; el resto lo sustituye el historial
         const pending = store
           .getState()
           .houseSocial.messages.filter(
-            (m) => m.houseId === houseId && m.status === 'sending' && !serverMessages.some((s) => s.id === m.id)
+            m =>
+              m.houseId === houseId &&
+              m.status === 'sending' &&
+              !serverMessages.some(s => s.id === m.id),
           );
-        const merged = [...serverMessages.map((m) => ({ ...m, status: 'sent' as const })), ...pending];
+        const merged = [
+          ...serverMessages.map(m => ({ ...m, status: 'sent' as const })),
+          ...pending,
+        ];
         store.dispatch(setMessages(merged));
         return merged;
       }

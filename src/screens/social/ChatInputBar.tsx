@@ -15,7 +15,8 @@ export const ChatInputBar: React.FC<{
   onChange: (t: string) => void;
   onSend: () => void;
   onToggleMenu: () => void;
-}> = ({ value, onChange, onSend, onToggleMenu }) => {
+  inputRef?: React.Ref<any>;
+}> = ({ value, onChange, onSend, onToggleMenu, inputRef }) => {
   return (
     <View style={styles.inputBar}>
       <TouchableOpacity
@@ -29,6 +30,7 @@ export const ChatInputBar: React.FC<{
       </TouchableOpacity>
 
       <TextInput
+        ref={inputRef}
         style={styles.textInput}
         value={value}
         onChangeText={onChange}

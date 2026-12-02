@@ -334,15 +334,20 @@ namespace Kitchy.Core.DTOs
         string? MediaUrl,
         string? MediaThumbnailUrl,
         HouseMessageActionMetadataDto? ActionMetadata,
-        DateTime CreatedAt
+        DateTime CreatedAt,
+        HouseMessageReplyDto? ReplyTo = null
     );
+
+    /// <summary>Resumen del mensaje al que se responde (autor y extracto), calculado en el servidor.</summary>
+    public record HouseMessageReplyDto(Guid Id, string SenderName, string Content);
 
     public record CreateHouseMessageDto(
         string? Content,
         string MessageType = "TEXT",
         string? MediaUrl = null,
         string? MediaThumbnailUrl = null,
-        HouseMessageActionMetadataDto? ActionMetadata = null
+        HouseMessageActionMetadataDto? ActionMetadata = null,
+        Guid? ReplyToMessageId = null
     );
 
     public record HouseMemberDto(

@@ -83,7 +83,8 @@ namespace Kitchy.API.Controllers
                 MessageType: "TEXT",
                 MediaUrl: null,
                 MediaThumbnailUrl: null,
-                ActionMetadata: null);
+                ActionMetadata: null,
+                ReplyToMessageId: dto.ReplyToMessageId);
 
             var created = await _socialService.PostMessageAsync(houseId, CurrentUserId, safeDto);
             return Ok(created);

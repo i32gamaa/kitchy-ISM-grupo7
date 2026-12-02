@@ -494,6 +494,17 @@ namespace Kitchy.Infrastructure.Repositories
                 .ToListAsync();
         }
 
+        public async Task<List<HouseMessage>> GetByIdsAsync(Guid houseId, IEnumerable<Guid> ids)
+        {
+            var idList = ids.Distinct().ToList();
+            if (idList.Count == 0) return new List<HouseMessage>();
+
+            return await _context.HouseMessages
+                .Include(m => m.Sender)
+                .Where(m => m.HouseId == houseId && idList.Contains(m.Id))
+                .ToListAsync();
+        }
+
         public async Task<HouseMessage> AddMessageAsync(HouseMessage message)
         {
             message.CreatedAt = DateTime.UtcNow;

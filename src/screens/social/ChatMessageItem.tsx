@@ -6,6 +6,7 @@ import { VectorIcon } from '../../components/VectorIcon';
 import { useState } from 'react';
 import { HouseMember, HouseMessage, Recipe } from '../../types';
 import { SystemActivityCard } from '../../components/SystemActivityCard';
+import { SwipeToReply } from './SwipeToReply';
 
 const ChatMediaImage: React.FC<{ uri: string }> = ({ uri }) => {
   const [sourceUri, setSourceUri] = useState(uri);
@@ -59,204 +60,210 @@ export const ChatMessageItem: React.FC<{
   const isVideo = item.messageType === 'VIDEO';
   const isImage = item.messageType === 'IMAGE';
   return (
-    <View
-      style={[
-        styles.messageRow,
-        isMine ? styles.messageRowMine : styles.messageRowOther,
-      ]}
-      testID={`chat-message-${item.id}`}
-    >
-      {!isMine && (
-        <TouchableOpacity
-          style={styles.senderAvatar}
-          onPress={() => {
-            const mem = members.find(m => m.userId === item.senderId) ||
-              members.find(
-                m => m.fullName.toLowerCase() === item.senderName.toLowerCase(),
-              ) || {
-                userId: item.senderId,
-                fullName: item.senderName,
-                email: '',
-                role: 'Miembro del Hogar',
-                isOnline: true,
-                joinedAt: new Date().toISOString(),
-                birthDate: 'No especificada',
-                bio: 'Miembro activo del hogar.',
-              };
-            onSelectMember(mem);
-          }}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.senderAvatarText}>
-            {item.senderName ? item.senderName.charAt(0).toUpperCase() : 'U'}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onLongPress={() => onReply(item)}
-        delayLongPress={280}
+    <SwipeToReply onReply={() => onReply(item)}>
+      <View
         style={[
-          styles.messageBubble,
-          isMine ? styles.bubbleMine : styles.bubbleOther,
+          styles.messageRow,
+          isMine ? styles.messageRowMine : styles.messageRowOther,
         ]}
+        testID={`chat-message-${item.id}`}
       >
         {!isMine && (
-          <Text style={styles.senderNameText}>{item.senderName}</Text>
-        )}
-
-        {/* Cita de Respuesta Estilo WhatsApp */}
-        {item.replyToMessage && (
-          <View
-            style={[
-              styles.quotedWrap,
-              isMine ? styles.quotedWrapMine : styles.quotedWrapOther,
-            ]}
-          >
-            <View style={styles.quotedAccentLine} />
-            <View style={styles.quotedContentBox}>
-              <Text style={styles.quotedAuthor}>
-                {item.replyToMessage.senderName}
-              </Text>
-              <Text style={styles.quotedText} numberOfLines={2}>
-                {item.replyToMessage.content}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Renderizado Multimedia: Foto */}
-        {isImage && item.mediaUrl && (
           <TouchableOpacity
-            onPress={() =>
-              onOpenMedia({
-                url: item.mediaUrl!,
-                isVideo: false,
-                caption: item.content,
-              })
-            }
-            activeOpacity={0.85}
-            style={styles.mediaThumbnailWrap}
+            style={styles.senderAvatar}
+            onPress={() => {
+              const mem = members.find(m => m.userId === item.senderId) ||
+                members.find(
+                  m =>
+                    m.fullName.toLowerCase() === item.senderName.toLowerCase(),
+                ) || {
+                  userId: item.senderId,
+                  fullName: item.senderName,
+                  email: '',
+                  role: 'Miembro del Hogar',
+                  isOnline: true,
+                  joinedAt: new Date().toISOString(),
+                  birthDate: 'No especificada',
+                  bio: 'Miembro activo del hogar.',
+                };
+              onSelectMember(mem);
+            }}
+            activeOpacity={0.7}
           >
-            <ChatMediaImage uri={item.mediaThumbnailUrl || item.mediaUrl} />
+            <Text style={styles.senderAvatarText}>
+              {item.senderName ? item.senderName.charAt(0).toUpperCase() : 'U'}
+            </Text>
           </TouchableOpacity>
         )}
 
-        {/* Renderizado Multimedia: Vídeo */}
-        {isVideo && (
-          <TouchableOpacity
-            onPress={() =>
-              onOpenMedia({
-                url:
-                  item.mediaUrl || 'https://www.w3schools.com/html/mov_bbb.mp4',
-                isVideo: true,
-                caption: item.content,
-              })
-            }
-            activeOpacity={0.85}
-            style={styles.mediaThumbnailWrap}
-          >
-            <ChatMediaImage
-              uri={
-                item.mediaThumbnailUrl ||
-                'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400'
-              }
-            />
-            <View style={styles.videoPlayOverlay}>
-              <View style={styles.playButtonCircle}>
-                <VectorIcon name="play" size={16} color="#000000" />
-              </View>
-            </View>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onLongPress={() => onReply(item)}
+          delayLongPress={280}
+          style={[
+            styles.messageBubble,
+            isMine ? styles.bubbleMine : styles.bubbleOther,
+          ]}
+        >
+          {!isMine && (
+            <Text style={styles.senderNameText}>{item.senderName}</Text>
+          )}
 
-        {item.content ? (
-          <Text style={[styles.messageText, isMine && styles.messageTextMine]}>
-            {item.content}
-          </Text>
-        ) : null}
-
-        {/* Tarjeta Interactiva de Receta Compartida */}
-        {item.recipeData && (
-          <View
-            style={styles.sharedRecipeCard}
-            testID={`chat-recipe-card-${item.recipeData.id}`}
-          >
-            {item.recipeData ? (
-              <Image
-                source={{ uri: resolveRecipeImage(item.recipeData) }}
-                style={styles.sharedRecipeImage}
-                resizeMode="cover"
-              />
-            ) : null}
-            <View style={styles.sharedRecipeBody}>
-              <Text style={styles.sharedRecipeTitle} numberOfLines={2}>
-                {item.recipeData.title}
-              </Text>
-              <View style={styles.sharedRecipeMetaRow}>
-                <View style={styles.sharedRecipePill}>
-                  <VectorIcon name="users" size={11} color="#00E676" />
-                  <Text style={styles.sharedRecipePillText}>
-                    {item.recipeData.servings} pers
-                  </Text>
-                </View>
-                <View style={styles.sharedRecipePill}>
-                  <VectorIcon name="clock" size={11} color="#FFA000" />
-                  <Text style={styles.sharedRecipePillText}>
-                    {item.recipeData.totalTimeMinutes} min
-                  </Text>
-                </View>
-                <View style={styles.sharedRecipePill}>
-                  <Text style={styles.sharedRecipePillText}>
-                    {item.recipeData.difficulty}
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.sharedRecipeCookBtn}
-                onPress={() => {
-                  onOpenRecipe(item.recipeData!);
-                }}
-                activeOpacity={0.8}
-                testID={`btn-cook-shared-recipe-${item.recipeData.id}`}
-                accessibilityLabel="Ver receta y cocinar"
-              >
-                <VectorIcon name="restaurant" size={15} color="#000000" />
-                <Text style={styles.sharedRecipeCookBtnText}>
-                  Ver Receta y Cocinar
+          {/* Cita de Respuesta Estilo WhatsApp */}
+          {item.replyToMessage && (
+            <View
+              style={[
+                styles.quotedWrap,
+                isMine ? styles.quotedWrapMine : styles.quotedWrapOther,
+              ]}
+            >
+              <View style={styles.quotedAccentLine} />
+              <View style={styles.quotedContentBox}>
+                <Text style={styles.quotedAuthor}>
+                  {item.replyToMessage.senderName}
                 </Text>
-                <VectorIcon name="chevron-right" size={13} color="#000000" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Meta: Hora y Estado Optimista (reloj o tick) */}
-        <View style={styles.messageMetaRow}>
-          <Text style={styles.messageTimeText}>
-            {new Date(item.createdAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </Text>
-          {isMine && (
-            <View style={styles.statusIconWrap}>
-              {item.status === 'sending' ? (
-                <VectorIcon name="clock" size={11} color="#9CA3AF" />
-              ) : (
-                <VectorIcon
-                  name="check"
-                  size={11}
-                  color={Colors.primaryGreen}
-                />
-              )}
+                <Text style={styles.quotedText} numberOfLines={2}>
+                  {item.replyToMessage.content}
+                </Text>
+              </View>
             </View>
           )}
-        </View>
-      </TouchableOpacity>
-    </View>
+
+          {/* Renderizado Multimedia: Foto */}
+          {isImage && item.mediaUrl && (
+            <TouchableOpacity
+              onPress={() =>
+                onOpenMedia({
+                  url: item.mediaUrl!,
+                  isVideo: false,
+                  caption: item.content,
+                })
+              }
+              activeOpacity={0.85}
+              style={styles.mediaThumbnailWrap}
+            >
+              <ChatMediaImage uri={item.mediaThumbnailUrl || item.mediaUrl} />
+            </TouchableOpacity>
+          )}
+
+          {/* Renderizado Multimedia: Vídeo */}
+          {isVideo && (
+            <TouchableOpacity
+              onPress={() =>
+                onOpenMedia({
+                  url:
+                    item.mediaUrl ||
+                    'https://www.w3schools.com/html/mov_bbb.mp4',
+                  isVideo: true,
+                  caption: item.content,
+                })
+              }
+              activeOpacity={0.85}
+              style={styles.mediaThumbnailWrap}
+            >
+              <ChatMediaImage
+                uri={
+                  item.mediaThumbnailUrl ||
+                  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400'
+                }
+              />
+              <View style={styles.videoPlayOverlay}>
+                <View style={styles.playButtonCircle}>
+                  <VectorIcon name="play" size={16} color="#000000" />
+                </View>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {item.content ? (
+            <Text
+              style={[styles.messageText, isMine && styles.messageTextMine]}
+            >
+              {item.content}
+            </Text>
+          ) : null}
+
+          {/* Tarjeta Interactiva de Receta Compartida */}
+          {item.recipeData && (
+            <View
+              style={styles.sharedRecipeCard}
+              testID={`chat-recipe-card-${item.recipeData.id}`}
+            >
+              {item.recipeData ? (
+                <Image
+                  source={{ uri: resolveRecipeImage(item.recipeData) }}
+                  style={styles.sharedRecipeImage}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <View style={styles.sharedRecipeBody}>
+                <Text style={styles.sharedRecipeTitle} numberOfLines={2}>
+                  {item.recipeData.title}
+                </Text>
+                <View style={styles.sharedRecipeMetaRow}>
+                  <View style={styles.sharedRecipePill}>
+                    <VectorIcon name="users" size={11} color="#00E676" />
+                    <Text style={styles.sharedRecipePillText}>
+                      {item.recipeData.servings} pers
+                    </Text>
+                  </View>
+                  <View style={styles.sharedRecipePill}>
+                    <VectorIcon name="clock" size={11} color="#FFA000" />
+                    <Text style={styles.sharedRecipePillText}>
+                      {item.recipeData.totalTimeMinutes} min
+                    </Text>
+                  </View>
+                  <View style={styles.sharedRecipePill}>
+                    <Text style={styles.sharedRecipePillText}>
+                      {item.recipeData.difficulty}
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.sharedRecipeCookBtn}
+                  onPress={() => {
+                    onOpenRecipe(item.recipeData!);
+                  }}
+                  activeOpacity={0.8}
+                  testID={`btn-cook-shared-recipe-${item.recipeData.id}`}
+                  accessibilityLabel="Ver receta y cocinar"
+                >
+                  <VectorIcon name="restaurant" size={15} color="#000000" />
+                  <Text style={styles.sharedRecipeCookBtnText}>
+                    Ver Receta y Cocinar
+                  </Text>
+                  <VectorIcon name="chevron-right" size={13} color="#000000" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* Meta: Hora y Estado Optimista (reloj o tick) */}
+          <View style={styles.messageMetaRow}>
+            <Text style={styles.messageTimeText}>
+              {new Date(item.createdAt).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </Text>
+            {isMine && (
+              <View style={styles.statusIconWrap}>
+                {item.status === 'sending' ? (
+                  <VectorIcon name="clock" size={11} color="#9CA3AF" />
+                ) : (
+                  <VectorIcon
+                    name="check"
+                    size={11}
+                    color={Colors.primaryGreen}
+                  />
+                )}
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      </View>
+    </SwipeToReply>
   );
 };
 

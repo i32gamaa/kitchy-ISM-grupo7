@@ -137,9 +137,13 @@ export const HouseSocialScreen: React.FC = () => {
     };
   }, [socialState.messages.length]);
 
+  const inputRef = useRef<any>(null);
+
   const handleStartReply = (msg: HouseMessage) => {
     HapticFeedback.impactAsync();
     setReplyingTo(msg);
+    // Como en WhatsApp: tras elegir el mensaje, el cursor pasa al campo para escribir la respuesta
+    setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   const handleSendTextMessage = async () => {
@@ -236,6 +240,7 @@ export const HouseSocialScreen: React.FC = () => {
         )}
 
         <ChatInputBar
+          inputRef={inputRef}
           value={inputText}
           onChange={setInputText}
           onSend={handleSendTextMessage}
