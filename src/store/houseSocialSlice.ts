@@ -21,7 +21,8 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Admin del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
     birthDate: '15/04/2001',
     bio: 'Cocinando rico todos los días y organizando la despensa.',
   },
@@ -32,7 +33,8 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Miembro del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 25 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
     birthDate: '22/09/2000',
     bio: 'Especialista en carnes y compras exprés en Mercadona.',
   },
@@ -43,7 +45,8 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Miembro del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 20 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
     birthDate: '08/11/2002',
     bio: 'Control de caducidades y batch cooking los domingos.',
   },
@@ -56,7 +59,8 @@ const INITIAL_MESSAGES: HouseMessage[] = [
     senderId: 'JP',
     senderName: 'José Pablo',
     messageType: 'TEXT',
-    content: '¡Hola chavales! He organizado la despensa y añadido la compra semanal.',
+    content:
+      '¡Hola chavales! He organizado la despensa y añadido la compra semanal.',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
     status: 'sent',
   },
@@ -66,7 +70,8 @@ const INITIAL_MESSAGES: HouseMessage[] = [
     senderId: 'JP',
     senderName: 'José Pablo',
     messageType: 'SYSTEM_ACTION',
-    content: 'JP ha escaneado una compra y ha añadido 4 productos a la despensa',
+    content:
+      'JP ha escaneado una compra y ha añadido 4 productos a la despensa',
     actionMetadata: {
       actionType: 'SCANNED_TICKET',
       performedBy: 'JP',
@@ -78,25 +83,29 @@ const INITIAL_MESSAGES: HouseMessage[] = [
           productName: 'Tomate frito Hacendado',
           quantity: 2,
           unit: 'ud',
-          imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=200',
+          imageUrl:
+            'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=200',
         },
         {
           productName: 'Huevos L',
           quantity: 6,
           unit: 'ud',
-          imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=200',
+          imageUrl:
+            'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=200',
         },
         {
           productName: 'Pechuga de pollo',
           quantity: 500,
           unit: 'g',
-          imageUrl: 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=200',
+          imageUrl:
+            'https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=200',
         },
         {
           productName: 'Leche entera',
           quantity: 1,
           unit: 'l',
-          imageUrl: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=200',
+          imageUrl:
+            'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=200',
         },
       ],
     },
@@ -149,46 +158,66 @@ export const houseSocialSlice = createSlice({
     },
     confirmMessageSent: (
       state,
-      action: PayloadAction<{ tempId: string; confirmedMessage: HouseMessage }>
+      action: PayloadAction<{ tempId: string; confirmedMessage: HouseMessage }>,
     ) => {
-      const index = state.messages.findIndex((m) => m.id === action.payload.tempId);
-      if (index !== -1) {
-        state.messages[index] = {
-          ...action.payload.confirmedMessage,
-          status: 'sent',
-        };
+      const { tempId, confirmedMessage } = action.payload;
+      const tempIndex = state.messages.findIndex(m => m.id === tempId);
+      const existingIndex = state.messages.findIndex(
+        m => m.id === confirmedMessage.id,
+      );
+
+      // El servidor emite el mensaje por SignalR ANTES de responder al POST: si ya llegó (existingIndex), el
+      // provisional sobra; si no, el provisional se convierte en el mensaje confirmado. Sin esto se veían dos copias.
+      if (existingIndex !== -1) {
+        state.messages[existingIndex] = { ...confirmedMessage, status: 'sent' };
+        if (tempIndex !== -1 && tempIndex !== existingIndex) {
+          state.messages.splice(tempIndex, 1);
+        }
+        return;
+      }
+      if (tempIndex !== -1) {
+        state.messages[tempIndex] = { ...confirmedMessage, status: 'sent' };
       } else {
-        state.messages.push({
-          ...action.payload.confirmedMessage,
-          status: 'sent',
-        });
+        state.messages.push({ ...confirmedMessage, status: 'sent' });
       }
     },
     receiveIncomingMessage: (state, action: PayloadAction<HouseMessage>) => {
-      // Avoid duplicate messages if already present
-      const exists = state.messages.some((m) => m.id === action.payload.id);
-      if (!exists) {
-        state.messages.push({
-          ...action.payload,
-          status: 'sent',
-        });
+      const incoming = action.payload;
+      // Ya presente (mismo id): nada que hacer
+      if (state.messages.some(m => m.id === incoming.id)) return;
+
+      // Eco de un mensaje propio aún "enviando": el servidor lo difunde también a quien lo envió, así que se
+      // sustituye el provisional (mismo hogar, autor, tipo y contenido) en vez de añadir un duplicado.
+      const pendingIndex = state.messages.findIndex(
+        m =>
+          m.status === 'sending' &&
+          m.houseId === incoming.houseId &&
+          m.senderId === incoming.senderId &&
+          m.messageType === incoming.messageType &&
+          (m.content || '') === (incoming.content || ''),
+      );
+      if (pendingIndex !== -1) {
+        state.messages[pendingIndex] = { ...incoming, status: 'sent' };
+        return;
       }
+
+      state.messages.push({ ...incoming, status: 'sent' });
     },
     setMembers: (state, action: PayloadAction<HouseMember[]>) => {
       state.members = action.payload;
     },
     updateOnlinePresence: (state, action: PayloadAction<string[]>) => {
       state.onlineUserIds = action.payload;
-      state.members.forEach((member) => {
+      state.members.forEach(member => {
         member.isOnline = action.payload.includes(member.userId);
       });
     },
     setMemberPresence: (
       state,
-      action: PayloadAction<{ userId: string; isOnline: boolean }[]>
+      action: PayloadAction<{ userId: string; isOnline: boolean }[]>,
     ) => {
-      action.payload.forEach((update) => {
-        const member = state.members.find((m) => m.userId === update.userId);
+      action.payload.forEach(update => {
+        const member = state.members.find(m => m.userId === update.userId);
         if (member) {
           member.isOnline = update.isOnline;
         }
@@ -200,7 +229,7 @@ export const houseSocialSlice = createSlice({
     setSyncing: (state, action: PayloadAction<boolean>) => {
       state.isSyncing = action.payload;
     },
-    clearSocialState: (state) => {
+    clearSocialState: state => {
       state.messages = [];
       state.members = [];
       state.onlineUserIds = [];
@@ -225,4 +254,3 @@ export const {
 } = houseSocialSlice.actions;
 
 export default houseSocialSlice.reducer;
-
