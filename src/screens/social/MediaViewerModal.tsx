@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
+import { ZoomableImage } from './ZoomableImage';
 
 export interface ViewerMedia {
   url: string;
@@ -37,11 +38,15 @@ export const MediaViewerModal: React.FC<{
         </TouchableOpacity>
 
         <View style={styles.viewerContent}>
-          <Image
-            source={{ uri: media.url }}
-            style={styles.fullScreenImage}
-            resizeMode="contain"
-          />
+          {media.isVideo ? (
+            <Image
+              source={{ uri: media.url }}
+              style={styles.fullScreenImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <ZoomableImage uri={media.url} />
+          )}
           {media.isVideo && (
             <View style={styles.videoPlayerNotice}>
               <View style={styles.playButtonCircleBig}>
@@ -74,7 +79,7 @@ const styles = StyleSheet.create({
   },
   viewerContent: {
     width: '90%',
-    height: '75%',
+    height: '85%',
     justifyContent: 'center',
     alignItems: 'center',
   },

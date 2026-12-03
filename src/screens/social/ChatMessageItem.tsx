@@ -24,6 +24,12 @@ const ChatMediaImage: React.FC<{ uri: string }> = ({ uri }) => {
   );
 };
 
+/** Los mensajes antiguos con foto/vídeo traen el pie automático «Foto compartida»; no aporta nada y se oculta. */
+const AUTO_CAPTIONS = ['Foto compartida', 'Vídeo compartido'];
+export const isAutoMediaCaption = (m: HouseMessage): boolean =>
+  (m.messageType === 'IMAGE' || m.messageType === 'VIDEO') &&
+  AUTO_CAPTIONS.includes((m.content || '').trim());
+
 /** Burbuja de mensaje del chat (texto, foto, vídeo, cita, receta compartida) o tarjeta de actividad del sistema. */
 export const ChatMessageItem: React.FC<{
   item: HouseMessage;
@@ -175,7 +181,7 @@ export const ChatMessageItem: React.FC<{
             </TouchableOpacity>
           )}
 
-          {item.content ? (
+          {item.content && !isAutoMediaCaption(item) ? (
             <Text
               style={[styles.messageText, isMine && styles.messageTextMine]}
             >

@@ -144,7 +144,7 @@ namespace Kitchy.API.Controllers
                 : mediaUrl;
 
             var messageDto = new CreateHouseMessageDto(
-                Content: content ?? (isVideo ? "Vídeo compartido" : "Foto compartida"),
+                Content: content ?? string.Empty,
                 MessageType: isVideo ? "VIDEO" : "IMAGE",
                 MediaUrl: mediaUrl,
                 MediaThumbnailUrl: thumbnailUrl
