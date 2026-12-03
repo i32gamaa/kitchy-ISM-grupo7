@@ -29,7 +29,10 @@ import { SelectionBar } from './pantry/SelectionBar';
 import { OptionsMenuModal } from './pantry/OptionsMenuModal';
 import { usePantryFilter } from './pantry/usePantryFilter';
 import { ManualEntryModal } from './scanner/ManualEntryModal';
-import { saveDetectedProducts } from './scanner/saveDetectedProducts';
+import {
+  ensureActiveHouse,
+  saveDetectedProducts,
+} from './scanner/saveDetectedProducts';
 
 /**
  * FullPantryScreen - Vista completa de la despensa agrupada por categorías.
@@ -303,13 +306,7 @@ export const FullPantryScreen: React.FC = () => {
 
   /** Alta manual: cada producto va directo a la despensa del hogar activo (Redux + caché + backend). */
   const handleAddManualFood = (product: DetectedProduct) => {
-    if (!activeHouse?.id) {
-      KitchyAlert.show(
-        'Necesitas un hogar',
-        'Crea un hogar o únete a uno con un código antes de añadir alimentos.',
-      );
-      return;
-    }
+    if (!ensureActiveHouse(activeHouse?.id, 'añadir alimentos')) return;
     saveDetectedProducts(
       dispatch,
       [product],

@@ -7,7 +7,11 @@ import {
   daysUntil,
 } from '../src/screens/scanner/ManualEntryModal';
 import { CalendarPickerModal } from '../src/components/CalendarPickerModal';
-import { buildInventoryItems } from '../src/screens/scanner/saveDetectedProducts';
+import { KitchyAlert } from '../src/services/kitchyAlert';
+import {
+  buildInventoryItems,
+  ensureActiveHouse,
+} from '../src/screens/scanner/saveDetectedProducts';
 import { Provider } from 'react-redux';
 import { store } from '../src/store';
 import { setInventory } from '../src/store/inventorySlice';
@@ -154,5 +158,37 @@ describe('Entrada manual del escáner', () => {
       'u',
     );
     expect(urgent.urgencyLevel).toBe('Red');
+  });
+
+  it('prueba 14: sin hogar activo pide crear uno y no guarda nada', () => {
+    const spy = jest.spyOn(KitchyAlert, 'show').mockImplementation(() => {});
+    expect(ensureActiveHouse('')).toBe(false);
+    expect(ensureActiveHouse(undefined, 'añadir alimentos')).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[0][0]).toBe('Necesitas un hogar');
+    expect(ensureActiveHouse('house-1')).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
+  it('en la despensa sin hogar el alta manual no añade nada al inventario', async () => {
+    const spy = jest.spyOn(KitchyAlert, 'show').mockImplementation(() => {});
+    const { setHouses } = require('../src/store/authSlice');
+    store.dispatch(setInventory([]));
+    store.dispatch(setHouses({ houses: [] }));
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = ReactTestRenderer.create(
+        <Provider store={store}>
+          <FullPantryScreen />
+        </Provider>,
+      );
+    });
+    await act(async () => find(r, 'btn-pantry-add-food').props.onPress());
+    await act(async () => find(r, 'manual-name').props.onChangeText('Pan'));
+    await act(async () => find(r, 'manual-add').props.onPress());
+    expect(store.getState().inventory.items).toHaveLength(0);
+    expect(spy).toHaveBeenCalledWith('Necesitas un hogar', expect.any(String));
+    spy.mockRestore();
   });
 });

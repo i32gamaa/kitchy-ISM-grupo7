@@ -6,7 +6,10 @@ import {
   touchDistance,
   MAX_ZOOM,
 } from '../src/screens/social/ZoomableImage';
-import { isAutoMediaCaption } from '../src/screens/social/ChatMessageItem';
+import {
+  isAutoMediaCaption,
+  quotePreview,
+} from '../src/screens/social/ChatMessageItem';
 
 const press = (r: ReactTestRenderer.ReactTestRenderer, id: string) =>
   act(() =>
@@ -68,5 +71,16 @@ describe('Zoom de fotos del chat', () => {
         content: 'Foto compartida',
       } as any),
     ).toBe(false);
+  });
+
+  it('al citar una foto sin texto propio se muestra «Foto», no «Foto compartida»', () => {
+    expect(
+      quotePreview({ messageType: 'IMAGE', content: 'Foto compartida' }),
+    ).toBe('Foto');
+    expect(quotePreview({ messageType: 'IMAGE', content: '' })).toBe('Foto');
+    expect(quotePreview({ messageType: 'IMAGE', content: 'Mi tarta' })).toBe(
+      'Mi tarta',
+    );
+    expect(quotePreview({ messageType: 'TEXT', content: 'hola' })).toBe('hola');
   });
 });

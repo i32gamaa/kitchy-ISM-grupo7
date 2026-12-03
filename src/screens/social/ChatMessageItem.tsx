@@ -26,6 +26,19 @@ const ChatMediaImage: React.FC<{ uri: string }> = ({ uri }) => {
 
 /** Los mensajes antiguos con foto/vídeo traen el pie automático «Foto compartida»; no aporta nada y se oculta. */
 const AUTO_CAPTIONS = ['Foto compartida', 'Vídeo compartido'];
+/** Texto corto de un mensaje para citarlo: el pie automático de una foto/vídeo antiguo se sustituye por «Foto»/«Vídeo». */
+export const quotePreview = (m: {
+  messageType?: string;
+  content?: string;
+}): string => {
+  const text = (m.content || '').trim();
+  if (m.messageType === 'IMAGE' && (!text || AUTO_CAPTIONS.includes(text)))
+    return 'Foto';
+  if (m.messageType === 'VIDEO' && (!text || AUTO_CAPTIONS.includes(text)))
+    return 'Vídeo';
+  return text;
+};
+
 export const isAutoMediaCaption = (m: HouseMessage): boolean =>
   (m.messageType === 'IMAGE' || m.messageType === 'VIDEO') &&
   AUTO_CAPTIONS.includes((m.content || '').trim());
@@ -129,7 +142,7 @@ export const ChatMessageItem: React.FC<{
                   {item.replyToMessage.senderName}
                 </Text>
                 <Text style={styles.quotedText} numberOfLines={2}>
-                  {item.replyToMessage.content}
+                  {quotePreview(item.replyToMessage)}
                 </Text>
               </View>
             </View>

@@ -32,7 +32,10 @@ import { CameraPermissionDenied } from './scanner/CameraPermissionDenied';
 import { ScannerViewfinder } from './scanner/ScannerViewfinder';
 import { DetectedProductsSheet } from './scanner/DetectedProductsSheet';
 import { capturePhysicalPhoto } from './scanner/capturePhysicalPhoto';
-import { saveDetectedProducts } from './scanner/saveDetectedProducts';
+import {
+  ensureActiveHouse,
+  saveDetectedProducts,
+} from './scanner/saveDetectedProducts';
 
 // Compatibilidad: otras pantallas y tests importan estas utilidades desde ScannerScreen
 export {
@@ -361,13 +364,7 @@ export const ScannerScreen: React.FC = () => {
   const handleSaveProducts = async () => {
     if (detectedProducts.length === 0) return;
 
-    if (!activeHouse?.id) {
-      KitchyAlert.show(
-        'Necesitas un hogar',
-        'Crea un hogar o únete a uno con un código antes de guardar productos en la despensa.',
-      );
-      return;
-    }
+    if (!ensureActiveHouse(activeHouse?.id)) return;
 
     const newItems = await saveDetectedProducts(
       dispatch,

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors } from '../../theme';
 import { HouseMessage } from '../../types';
+import { quotePreview } from './ChatMessageItem';
 
 /** Barra flotante "Respondiendo a…". */
 export const ReplyBar: React.FC<{
@@ -16,8 +17,7 @@ export const ReplyBar: React.FC<{
           Respondiendo a {message.senderName}
         </Text>
         <Text style={styles.replyBarSnippet} numberOfLines={1}>
-          {message.content ||
-            (message.messageType === 'IMAGE' ? 'Foto' : 'Acción')}
+          {quotePreview(message) || 'Acción'}
         </Text>
       </View>
       <TouchableOpacity

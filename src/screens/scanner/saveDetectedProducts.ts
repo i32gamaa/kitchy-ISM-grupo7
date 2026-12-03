@@ -4,6 +4,23 @@ import { sanitizeText, sanitizeNumber } from '../../utils/sanitizer';
 import { addMultipleInventoryItems } from '../../store/inventorySlice';
 import { reconcileScannedProducts } from '../../store/shoppingListSlice';
 import { ApiService } from '../../services/api';
+import { KitchyAlert } from '../../services/kitchyAlert';
+
+/**
+ * Un usuario sin hogar no puede guardar alimentos (no hay despensa donde ponerlos). Si no hay hogar activo avisa de
+ * que hay que crear uno o unirse con un código y devuelve false para que quien llama aborte el guardado.
+ */
+export function ensureActiveHouse(
+  houseId: string | undefined | null,
+  action: string = 'guardar productos en la despensa',
+): boolean {
+  if (houseId) return true;
+  KitchyAlert.show(
+    'Necesitas un hogar',
+    `Crea un hogar o únete a uno con un código antes de ${action}.`,
+  );
+  return false;
+}
 
 /** Convierte los productos detectados en artículos de inventario del hogar y usuario indicados. */
 export function buildInventoryItems(
