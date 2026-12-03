@@ -35,7 +35,7 @@ describe('computeScrollDelta: el campo activo queda por encima del teclado', () 
 });
 
 describe('KeyboardAwareScrollView reserva el espacio del teclado', () => {
-  test('el espacio crece con el teclado y vuelve a 0 al cerrarlo', () => {
+  test('el margen inferior crece con el teclado y vuelve a 0 al cerrarlo, también con el contenido en fila', () => {
     const handlers: Record<string, (e?: any) => void> = {};
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((
       name: string,
@@ -53,9 +53,12 @@ describe('KeyboardAwareScrollView reserva el espacio del teclado', () => {
         </KeyboardAwareScrollView>,
       );
     });
+    // El espacio del teclado es el margen inferior del contenido (no un hijo, que en una fila quedaría al lado)
     const spacerHeight = () =>
-      flat(r.root.findByProps({ testID: 'keyboard-spacer' }).props.style)
-        .height;
+      flat(
+        r.root.findByProps({ testID: 'keyboard-aware-scroll' })
+          .props.contentContainerStyle,
+      ).paddingBottom;
     expect(spacerHeight()).toBe(0);
 
     ReactTestRenderer.act(() => {

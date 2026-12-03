@@ -14,6 +14,7 @@ import {
   KeyboardAwareScrollViewHandle,
 } from '../components/KeyboardAwareScrollView';
 import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useKeyboard } from '../hooks/useKeyboard';
 import { useAppDispatch } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { bootstrapSessionData } from '../services/sessionBootstrap';
@@ -47,7 +48,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const emailRef = useRef<any>(null);
   const passwordRef = useRef<any>(null);
   const confirmRef = useRef<any>(null);
-  const { isLandscape, isShort, width } = useBreakpoint();
+  const { isLandscape, isShort, width, height } = useBreakpoint();
+  const { height: keyboardHeight } = useKeyboard();
+  // Con el teclado abierto y poco alto libre (tablet en horizontal: el teclado ocupa más de la mitad) se oculta el
+  // logo y el subtítulo para que los campos y el botón queden siempre a la vista
+  const compactForm = keyboardHeight > 0 && height - keyboardHeight < 600;
   const twoColumns = isLandscape && width >= 600;
 
   const handleRegister = async () => {
@@ -129,18 +134,20 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             showsVerticalScrollIndicator={false}
           >
             {/* Cabecera con Logotipo Kitchy Oficial Transparente */}
-            <View
-              style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
-            >
-              <Image
-                source={require('../assets/images/logo_splash.png')}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-              <Text style={styles.appTagline}>
-                • T U C O C I N A I N T E L I G E N T E •
-              </Text>
-            </View>
+            {!compactForm && (
+              <View
+                style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
+              >
+                <Image
+                  source={require('../assets/images/logo_splash.png')}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
+                <Text style={styles.appTagline}>
+                  • T U C O C I N A I N T E L I G E N T E •
+                </Text>
+              </View>
+            )}
 
             {/* Tarjeta Glassmorphism de Registro */}
             <View
@@ -150,9 +157,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
               ]}
             >
               <Text style={styles.cardTitle}>Crear Cuenta</Text>
-              <Text style={styles.cardSubtitle}>
-                Regístrate para colaborar en tiempo real con tus compañeros
-              </Text>
+              {!compactForm && (
+                <Text style={styles.cardSubtitle}>
+                  Regístrate para colaborar en tiempo real con tus compañeros
+                </Text>
+              )}
 
               {/* Input: Nombre Completo */}
               <View style={styles.inputGroup}>

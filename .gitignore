@@ -100,3 +100,6 @@ android/app/src/main/assets/index.android.bundle
 *.db
 *.db-shm
 *.db-wal
+
+# Capturas e informes de la auditoria visual (npm run ui:audit)
+ui-audit/

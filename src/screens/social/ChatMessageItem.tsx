@@ -374,6 +374,10 @@ const styles = StyleSheet.create({
   },
   quotedWrap: {
     flexDirection: 'row',
+    // Ancho mínimo: la burbuja se ajusta al texto y, sin esto, la cita de una respuesta corta quedaba aplastada
+    // en una columna de 1-3 letras ("Jua/n")
+    minWidth: 180,
+    alignSelf: 'stretch',
     borderRadius: 8,
     padding: 6,
     marginBottom: 6,
@@ -392,7 +396,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   quotedContentBox: {
-    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   quotedAuthor: {
     fontSize: 11,

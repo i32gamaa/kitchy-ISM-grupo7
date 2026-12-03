@@ -14,6 +14,7 @@ import {
   KeyboardAwareScrollViewHandle,
 } from '../components/KeyboardAwareScrollView';
 import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useKeyboard } from '../hooks/useKeyboard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setCredentials } from '../store/authSlice';
 import { setCurrentTab, setPendingNfcRedirect } from '../store/hardwareSlice';
@@ -48,7 +49,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const scrollRef = useRef<KeyboardAwareScrollViewHandle>(null);
   const passwordRef = useRef<any>(null);
   // Horizontal (móvil girado / tablet): logo a la izquierda y formulario a la derecha, sin apilar todo en vertical
-  const { isLandscape, isShort, width } = useBreakpoint();
+  const { isLandscape, isShort, width, height } = useBreakpoint();
+  const { height: keyboardHeight } = useKeyboard();
+  // Con el teclado abierto y poco alto libre (tablet en horizontal: el teclado ocupa más de la mitad) se oculta el
+  // logo y el subtítulo para que los campos y el botón queden siempre a la vista
+  const compactForm = keyboardHeight > 0 && height - keyboardHeight < 600;
   const twoColumns = isLandscape && width >= 600;
 
   const handleLogin = async () => {
@@ -132,18 +137,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             showsVerticalScrollIndicator={false}
           >
             {/* Cabecera con Logotipo Kitchy Oficial Transparente */}
-            <View
-              style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
-            >
-              <Image
-                source={require('../assets/images/logo_splash.png')}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-              <Text style={styles.appTagline}>
-                • T U C O C I N A I N T E L I G E N T E •
-              </Text>
-            </View>
+            {!compactForm && (
+              <View
+                style={[styles.headerArea, twoColumns && styles.headerAreaSide]}
+              >
+                <Image
+                  source={require('../assets/images/logo_splash.png')}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
+                <Text style={styles.appTagline}>
+                  • T U C O C I N A I N T E L I G E N T E •
+                </Text>
+              </View>
+            )}
 
             {/* Tarjeta Glassmorphism de Autenticación */}
             <View
@@ -153,9 +160,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               ]}
             >
               <Text style={styles.cardTitle}>Iniciar Sesión</Text>
-              <Text style={styles.cardSubtitle}>
-                Accede a la despensa y recetario de tu hogar
-              </Text>
+              {!compactForm && (
+                <Text style={styles.cardSubtitle}>
+                  Accede a la despensa y recetario de tu hogar
+                </Text>
+              )}
 
               {/* Input: Email */}
               <View style={styles.inputGroup}>

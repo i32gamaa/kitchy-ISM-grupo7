@@ -105,7 +105,11 @@ export const RecipeCard: React.FC<{
                 {targetPersons === 1 ? 'persona' : 'personas'}
               </Text>
             </View>
-            <Text style={styles.cardSubtitleInline}>
+            <Text
+              style={styles.cardSubtitleInline}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {recipe.subtitle?.includes('·')
                 ? `· ${recipe.subtitle.split('·')[1].trim()}`
                 : '· Con lo que tienes'}
@@ -205,7 +209,11 @@ export const RecipeCard: React.FC<{
           activeOpacity={0.85}
         >
           <VectorIcon name="play" size={14} color="#000000" />
-          <Text style={styles.handsFreeCtaButtonText}>
+          <Text
+            style={styles.handsFreeCtaButtonText}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             Cocinar Manos Libres
           </Text>
         </TouchableOpacity>
@@ -316,8 +324,11 @@ const styles = StyleSheet.create({
   },
   cardActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // en tarjetas estrechas (cuadrícula de tablet) el botón principal baja a otra línea en vez de cortarse
     justifyContent: 'space-between',
     alignItems: 'center',
+    rowGap: 8,
+    columnGap: 8,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.08)',
@@ -348,6 +359,10 @@ const styles = StyleSheet.create({
   handsFreeCtaButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 40,
     gap: 6,
     backgroundColor: '#00E676',
     paddingHorizontal: 14,
@@ -355,12 +370,14 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   handsFreeCtaButtonText: {
+    flexShrink: 1,
     color: '#000000',
     fontSize: 13,
     fontWeight: '700',
     fontFamily: Typography.family,
   },
   cardSubtitleInline: {
+    flexShrink: 1,
     color: '#9CA3AF',
     fontSize: 13,
     fontWeight: '500',

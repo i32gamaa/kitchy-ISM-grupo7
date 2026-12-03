@@ -7,6 +7,7 @@ import {
   Platform,
   Keyboard,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setCurrentTab } from '../store/hardwareSlice';
@@ -15,6 +16,7 @@ import { markHouseAsRead, setDraftMessage } from '../store/houseSocialSlice';
 import { HouseMember, HouseMessage } from '../types';
 import { SocialCollaborationService } from '../services/socialCollaborationService';
 import { HapticFeedback } from '../services/haptics';
+import { useKeyboard } from '../hooks/useKeyboard';
 import { ChatHeader } from './social/ChatHeader';
 import { MemberPill } from './social/MemberPill';
 import { ChatMessageItem } from './social/ChatMessageItem';
@@ -50,6 +52,22 @@ export const HouseSocialScreen: React.FC = () => {
     [socialState.messages, activeHouse.id],
   );
   const keyboardHeight = useRef(new Animated.Value(0)).current;
+
+  // Teclado y espacio libre: en una tablet en horizontal el teclado ocupa más de la mitad de la pantalla y la tira
+  // de miembros + la barra de respuesta + el campo dejaban la lista de mensajes sin altura. Con poco espacio libre
+  // la tira de miembros se oculta mientras se escribe.
+  const { height: keyboardOpenHeight } = useKeyboard();
+  const { height: windowHeight } = useWindowDimensions();
+  const isKeyboardOpen = keyboardOpenHeight > 0;
+  const hideMembersStrip =
+    isKeyboardOpen && windowHeight - keyboardOpenHeight < 640;
+
+  // Pegado al final: mientras el usuario no se desplace hacia arriba, los mensajes nuevos (y el teclado al
+  // abrirse o escribir) llevan la lista al último mensaje.
+  const stickToBottom = useRef(true);
+  const scrollToLatest = (animated = true) => {
+    requestAnimationFrame(() => flatListRef.current?.scrollToEnd({ animated }));
+  };
 
   // Marcar mensajes del hogar activo como leídos
   useEffect(() => {
@@ -139,6 +157,15 @@ export const HouseSocialScreen: React.FC = () => {
 
   const inputRef = useRef<any>(null);
 
+  // Mientras se escribe, la conversación permanece pegada al final (se ve lo último enviado encima del teclado)
+  useEffect(() => {
+    if (isKeyboardOpen) {
+      stickToBottom.current = true;
+      scrollToLatest();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inputText, isKeyboardOpen, replyingTo?.id, hideMembersStrip]);
+
   const handleStartReply = (msg: HouseMessage) => {
     HapticFeedback.impactAsync();
     setReplyingTo(msg);
@@ -162,6 +189,8 @@ export const HouseSocialScreen: React.FC = () => {
 
     setInputText('');
     setReplyingTo(null);
+    stickToBottom.current = true;
+    scrollToLatest();
 
     await SocialCollaborationService.sendTextMessage(
       activeHouse.id,
@@ -191,27 +220,40 @@ export const HouseSocialScreen: React.FC = () => {
         onInvite={() => setIsInviteModalVisible(true)}
       />
 
-      <View style={styles.membersStrip}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.membersScrollContent}
-        >
-          {socialState.members.map(member => (
-            <MemberPill
-              key={member.userId}
-              member={member}
-              onPress={setSelectedMemberProfile}
-            />
-          ))}
-        </ScrollView>
-      </View>
+      {!hideMembersStrip && (
+        <View style={styles.membersStrip}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.membersScrollContent}
+          >
+            {socialState.members.map(member => (
+              <MemberPill
+                key={member.userId}
+                member={member}
+                onPress={setSelectedMemberProfile}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       <Animated.View
         style={[styles.chatArea, { marginBottom: keyboardHeight }]}
       >
         <FlatList
           ref={flatListRef}
+          onContentSizeChange={() => {
+            if (stickToBottom.current) scrollToLatest(false);
+          }}
+          onScroll={e => {
+            const { contentOffset, contentSize, layoutMeasurement } =
+              e.nativeEvent;
+            const distanceFromBottom =
+              contentSize.height - (contentOffset.y + layoutMeasurement.height);
+            stickToBottom.current = distanceFromBottom < 120;
+          }}
+          scrollEventThrottle={64}
           data={visibleMessages}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
