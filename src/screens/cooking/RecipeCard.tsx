@@ -214,7 +214,7 @@ export const RecipeCard: React.FC<{
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            Cocinar Manos Libres
+            Manos Libres
           </Text>
         </TouchableOpacity>
       </View>

@@ -19,7 +19,9 @@ export const DetectedProductsSheet: React.FC<{
   onClear: () => void;
   onRemove: (index: number) => void;
   onSave: () => void;
-}> = ({ products, slide, onClear, onRemove, onSave }) => {
+  /** Abre el formulario manual para añadir más productos (el panel tapa la fila de botones de la cámara) */
+  onAddManual: () => void;
+}> = ({ products, slide, onClear, onRemove, onSave, onAddManual }) => {
   if (products.length === 0) return null;
 
   return (
@@ -51,7 +53,21 @@ export const DetectedProductsSheet: React.FC<{
           </Text>
         </View>
 
-        <TouchableOpacity onPress={onClear} style={styles.clearProductsBtn}>
+        <TouchableOpacity
+          onPress={onAddManual}
+          style={styles.addMoreBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          accessibilityLabel="Añadir otro producto a mano"
+          testID="btn-sheet-add-manual"
+        >
+          <Text style={styles.addMoreText}>+ Añadir</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onClear}
+          style={styles.clearProductsBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+        >
           <Text style={styles.clearProductsText}>Limpiar</Text>
         </TouchableOpacity>
       </View>
@@ -148,6 +164,20 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     fontSize: 12,
     marginTop: 2,
+  },
+  addMoreBtn: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    marginRight: 8,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    borderColor: Colors.primaryGreen,
+  },
+  addMoreText: {
+    color: Colors.primaryGreen,
+    fontSize: 13,
+    fontWeight: '700',
   },
   clearProductsBtn: {
     paddingHorizontal: 8,

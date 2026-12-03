@@ -34,7 +34,8 @@ export function buildInventoryItems(
         p.category === 'Lácteos y Huevos'
           ? 'En la nevera'
           : 'Despensa',
-      price: sanitizeNumber(p.unitPrice, 1.5, 0.01, 1000),
+      // Los productos añadidos a mano no llevan precio (0): no se inventa uno
+      price: p.unitPrice > 0 ? sanitizeNumber(p.unitPrice, 1.5, 0.01, 1000) : 0,
       purchaseDate: new Date().toISOString(),
       addedByUserId: userId,
       urgencyLevel: isRed ? 'Red' : isAmber ? 'Amber' : 'Green',

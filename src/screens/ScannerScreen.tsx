@@ -383,9 +383,9 @@ export const ScannerScreen: React.FC = () => {
 
     KitchyAlert.show(
       'Productos guardados',
-      `Se han añadido ${newItems.length} artículos por ${totalSum.toFixed(
-        2,
-      )} € al inventario de ${activeHouse.name || 'tu hogar'}.`,
+      `Se han añadido ${newItems.length} artículos${
+        totalSum > 0 ? ` por ${totalSum.toFixed(2)} €` : ''
+      } al inventario de ${activeHouse.name || 'tu hogar'}.`,
       [
         {
           text: 'Ver Despensa',
@@ -452,6 +452,7 @@ export const ScannerScreen: React.FC = () => {
           setDetectedProducts(prev => prev.filter((_, i) => i !== index))
         }
         onSave={handleSaveProducts}
+        onAddManual={() => setIsManualModalOpen(true)}
       />
 
       <ManualEntryModal

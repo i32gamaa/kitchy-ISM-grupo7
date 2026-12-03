@@ -289,7 +289,7 @@ describe('⚡ Módulo Inteligente de Gastronomía, Algoritmo Delta y Modo Manos 
       expect(normalizedText).toContain('Con lo que tengo');
       expect(normalizedText).toContain('Aprovechar Urgentes');
       expect(normalizedText).toContain('Favoritas');
-      expect(normalizedText).toContain('Cocinar Manos Libres');
+      expect(normalizedText).toContain('Manos Libres');
 
       await ReactTestRenderer.act(() => {
         renderer.unmount();
