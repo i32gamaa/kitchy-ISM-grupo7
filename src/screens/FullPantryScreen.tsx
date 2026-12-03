@@ -18,7 +18,7 @@ import { getProductImageUrl } from '../utils/receiptOcrParser';
 import { KitchyApiClient } from '../services/kitchyApi';
 import { KitchyAlert } from '../services/kitchyAlert';
 import { HapticFeedback } from '../services/haptics';
-import { InventoryItem, ShoppingItem } from '../types';
+import { DetectedProduct, InventoryItem, ShoppingItem } from '../types';
 import { PantryTopBar } from './pantry/PantryTopBar';
 import { FeedbackBanner } from './pantry/FeedbackBanner';
 import { PantrySearchBar } from './pantry/PantrySearchBar';
@@ -28,6 +28,8 @@ import { PantryCategoryList } from './pantry/PantryCategoryList';
 import { SelectionBar } from './pantry/SelectionBar';
 import { OptionsMenuModal } from './pantry/OptionsMenuModal';
 import { usePantryFilter } from './pantry/usePantryFilter';
+import { ManualEntryModal } from './scanner/ManualEntryModal';
+import { saveDetectedProducts } from './scanner/saveDetectedProducts';
 
 /**
  * FullPantryScreen - Vista completa de la despensa agrupada por categorías.
@@ -55,6 +57,7 @@ export const FullPantryScreen: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
   const [depletedItem, setDepletedItem] = useState<InventoryItem | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const [isAddFoodOpen, setIsAddFoodOpen] = useState(false);
 
   // Apertura directa si se solicita desde la campanita de notificaciones
   useEffect(() => {
@@ -298,6 +301,24 @@ export const FullPantryScreen: React.FC = () => {
     setDepletedItem(null);
   };
 
+  /** Alta manual: cada producto va directo a la despensa del hogar activo (Redux + caché + backend). */
+  const handleAddManualFood = (product: DetectedProduct) => {
+    if (!activeHouse?.id) {
+      KitchyAlert.show(
+        'Necesitas un hogar',
+        'Crea un hogar o únete a uno con un código antes de añadir alimentos.',
+      );
+      return;
+    }
+    saveDetectedProducts(
+      dispatch,
+      [product],
+      activeHouse.id,
+      currentUserId || '',
+    );
+    showFeedback(`«${product.name}» añadido a la despensa`);
+  };
+
   return (
     <View style={styles.container}>
       <PantryTopBar
@@ -310,6 +331,7 @@ export const FullPantryScreen: React.FC = () => {
         onSelectAll={handleSelectAll}
         onBack={() => dispatch(setCurrentTab('home'))}
         onOpenMenu={handleOpenMenu}
+        onAddFood={() => setIsAddFoodOpen(true)}
       />
 
       {statusFeedback && <FeedbackBanner message={statusFeedback} />}
@@ -349,6 +371,12 @@ export const FullPantryScreen: React.FC = () => {
           setIsMenuOpen(false);
           dispatch(setCurrentTab('scan'));
         }}
+      />
+
+      <ManualEntryModal
+        visible={isAddFoodOpen}
+        onClose={() => setIsAddFoodOpen(false)}
+        onAdd={handleAddManualFood}
       />
 
       {/* Ficha de producto en bottom sheet */}

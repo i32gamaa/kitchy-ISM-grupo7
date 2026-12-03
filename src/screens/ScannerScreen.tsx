@@ -31,7 +31,6 @@ import { ScanModeToggle, ScanMode } from './scanner/ScanModeToggle';
 import { CameraPermissionDenied } from './scanner/CameraPermissionDenied';
 import { ScannerViewfinder } from './scanner/ScannerViewfinder';
 import { DetectedProductsSheet } from './scanner/DetectedProductsSheet';
-import { ManualEntryModal } from './scanner/ManualEntryModal';
 import { capturePhysicalPhoto } from './scanner/capturePhysicalPhoto';
 import { saveDetectedProducts } from './scanner/saveDetectedProducts';
 
@@ -70,9 +69,6 @@ export const ScannerScreen: React.FC = () => {
 
   // Estado del ciclo de vida y foco de la app
   const [isAppActive, setIsAppActive] = useState(true);
-
-  // Modal para entrada manual (Empty State)
-  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
   // Referencias de Cámara y control de debounce
   const cameraRef = useRef<any>(null);
@@ -395,8 +391,7 @@ export const ScannerScreen: React.FC = () => {
     );
   };
 
-  const isCameraActive =
-    isAppActive && hasCameraPermission && !isManualModalOpen;
+  const isCameraActive = isAppActive && hasCameraPermission;
   const isBusy = isOcrProcessing || isProcessingBarcode;
 
   return (
@@ -418,7 +413,8 @@ export const ScannerScreen: React.FC = () => {
               await PermissionsManager.requestCameraPermission();
             setHasCameraPermission(pmGranted);
           }}
-          onManualEntry={() => setIsManualModalOpen(true)}
+          // Sin cámara, el alta manual vive en la despensa completa
+          onManualEntry={() => dispatch(setCurrentTab('pantry'))}
         />
       ) : (
         <ScannerViewfinder
@@ -437,7 +433,6 @@ export const ScannerScreen: React.FC = () => {
               ? handleCaptureBarcodeReal
               : handleCaptureTicketOcr
           }
-          onManualEntry={() => setIsManualModalOpen(true)}
         />
       )}
 
@@ -452,13 +447,6 @@ export const ScannerScreen: React.FC = () => {
           setDetectedProducts(prev => prev.filter((_, i) => i !== index))
         }
         onSave={handleSaveProducts}
-        onAddManual={() => setIsManualModalOpen(true)}
-      />
-
-      <ManualEntryModal
-        visible={isManualModalOpen}
-        onClose={() => setIsManualModalOpen(false)}
-        onAdd={product => setDetectedProducts(prev => [product, ...prev])}
       />
     </View>
   );

@@ -6,7 +6,10 @@ import {
   buildManualProduct,
   daysUntil,
 } from '../src/screens/scanner/ManualEntryModal';
-import { DetectedProductsSheet } from '../src/screens/scanner/DetectedProductsSheet';
+import { Provider } from 'react-redux';
+import { store } from '../src/store';
+import { setInventory } from '../src/store/inventorySlice';
+import { FullPantryScreen } from '../src/screens/FullPantryScreen';
 
 const find = (r: ReactTestRenderer.ReactTestRenderer, id: string) =>
   r.root.findAll(
@@ -73,29 +76,25 @@ describe('Entrada manual del escáner', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('el panel de detectados tiene el botón "+ Añadir"', () => {
-    const onAddManual = jest.fn();
+  it('la despensa completa tiene el botón + y guarda el alimento en el inventario', async () => {
+    store.dispatch(setInventory([]));
     let r!: ReactTestRenderer.ReactTestRenderer;
-    act(() => {
+    await act(async () => {
       r = ReactTestRenderer.create(
-        <DetectedProductsSheet
-          products={[
-            buildManualProduct({
-              name: 'Pan',
-              quantity: '1',
-              unit: 'ud',
-              expiration: new Date(Date.now() + 86400000),
-            }),
-          ]}
-          slide={{ interpolate: () => 0 } as any}
-          onClear={jest.fn()}
-          onRemove={jest.fn()}
-          onSave={jest.fn()}
-          onAddManual={onAddManual}
-        />,
+        <Provider store={store}>
+          <FullPantryScreen />
+        </Provider>,
       );
     });
-    act(() => find(r, 'btn-sheet-add-manual').props.onPress());
-    expect(onAddManual).toHaveBeenCalled();
+    await act(async () => find(r, 'btn-pantry-add-food').props.onPress());
+    await act(async () => find(r, 'manual-name').props.onChangeText('Arroz'));
+    await act(async () => find(r, 'manual-unit-kg').props.onPress());
+    await act(async () => find(r, 'manual-add').props.onPress());
+    const items = store.getState().inventory.items;
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe('Arroz');
+    expect(items[0].unit).toBe('kg');
+    expect(items[0].price).toBe(0);
+    expect(items[0].houseId).toBe(store.getState().auth.activeHouse.id);
   });
 });

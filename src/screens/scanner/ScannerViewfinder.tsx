@@ -24,7 +24,6 @@ export const ScannerViewfinder: React.FC<{
   isBusy: boolean;
   onGallery: () => void;
   onShutter: () => void;
-  onManualEntry: () => void;
 }> = ({
   device,
   cameraRef,
@@ -37,7 +36,6 @@ export const ScannerViewfinder: React.FC<{
   isBusy,
   onGallery,
   onShutter,
-  onManualEntry,
 }) => {
   const translateYBarcode = laserAnim.interpolate({
     inputRange: [0, 1],
@@ -156,15 +154,8 @@ export const ScannerViewfinder: React.FC<{
           )}
         </TouchableOpacity>
 
-        {/* Botón Entrada Manual */}
-        <TouchableOpacity
-          style={styles.manualEntryIconBtn}
-          onPress={() => onManualEntry()}
-          activeOpacity={0.7}
-          testID="btn-ocr-manual"
-        >
-          <VectorIcon name="plus" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
+        {/* Hueco simétrico a la galería para que el obturador quede centrado */}
+        <View style={styles.manualEntryIconBtn} />
       </View>
     </View>
   );
@@ -333,10 +324,5 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(28, 28, 30, 0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
 });

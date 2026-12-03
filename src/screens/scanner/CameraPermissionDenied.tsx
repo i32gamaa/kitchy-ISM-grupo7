@@ -33,7 +33,7 @@ export const CameraPermissionDenied: React.FC<{
         activeOpacity={0.85}
       >
         <Text style={styles.manualEntryBtnText}>
-          Introducir Producto a Mano
+          Añadir a mano en la Despensa
         </Text>
       </TouchableOpacity>
     </View>

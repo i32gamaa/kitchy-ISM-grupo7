@@ -14,6 +14,7 @@ export const PantryTopBar: React.FC<{
   onSelectAll: () => void;
   onBack: () => void;
   onOpenMenu: () => void;
+  onAddFood: () => void;
 }> = ({
   isSelectionMode,
   selectedCount,
@@ -24,6 +25,7 @@ export const PantryTopBar: React.FC<{
   onSelectAll,
   onBack,
   onOpenMenu,
+  onAddFood,
 }) => {
   return (
     <View style={styles.topBar}>
@@ -73,15 +75,27 @@ export const PantryTopBar: React.FC<{
             </Text>
           </View>
 
-          {/* Acceso directo cambiado a 3 puntos verticales para abrir opciones */}
-          <TouchableOpacity
-            style={styles.menuDotsBtn}
-            onPress={onOpenMenu}
-            activeOpacity={0.7}
-            accessibilityLabel="Opciones de despensa"
-          >
-            <VectorIcon name="more-vertical" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
+          <View style={styles.rightActions}>
+            <TouchableOpacity
+              style={styles.addFoodBtn}
+              onPress={onAddFood}
+              activeOpacity={0.7}
+              accessibilityLabel="Añadir alimento a mano"
+              testID="btn-pantry-add-food"
+            >
+              <VectorIcon name="plus" size={20} color="#000000" />
+            </TouchableOpacity>
+
+            {/* Acceso directo cambiado a 3 puntos verticales para abrir opciones */}
+            <TouchableOpacity
+              style={styles.menuDotsBtn}
+              onPress={onOpenMenu}
+              activeOpacity={0.7}
+              accessibilityLabel="Opciones de despensa"
+            >
+              <VectorIcon name="more-vertical" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
         </>
       )}
     </View>
@@ -125,6 +139,19 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: 'bold',
+  },
+  rightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  addFoodBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.primaryGreen,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
   },
   menuDotsBtn: {
     width: 38,

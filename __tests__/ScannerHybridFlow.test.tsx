@@ -104,7 +104,7 @@ describe('Módulo Escáner: Entrada de Datos Híbrida (Código de Barras + OCR +
     const allText = texts.join(' ').replace(/\s+/g, ' ');
 
     expect(allText).toContain('Acceso a la cámara restringido');
-    expect(allText).toContain('Introducir Producto a Mano');
+    expect(allText).toContain('Añadir a mano en la Despensa');
 
     spy.mockRestore();
     await ReactTestRenderer.act(() => {
