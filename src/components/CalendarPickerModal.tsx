@@ -46,6 +46,9 @@ export const CalendarPickerModal: React.FC<CalendarPickerModalProps> = ({
   const selectedDate = parseInitialDate();
   const [viewDate, setViewDate] = useState<Date>(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
 
+  // Al tocar el mes/año se muestra una cuadrícula de años para saltar directamente (p. ej. a 2030)
+  const [pickingYear, setPickingYear] = useState(false);
+
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
 
@@ -58,6 +61,19 @@ export const CalendarPickerModal: React.FC<CalendarPickerModalProps> = ({
     HapticFeedback.selectionAsync();
     setViewDate(new Date(year, month + 1, 1));
   };
+
+  const handlePickYear = (y: number) => {
+    HapticFeedback.selectionAsync();
+    setViewDate(new Date(y, month, 1));
+    setPickingYear(false);
+  };
+
+  const currentYear = new Date().getFullYear();
+  const firstYear = Math.min(currentYear - 1, year);
+  const years = Array.from(
+    { length: Math.max(24, year - firstYear + 1) },
+    (_, i) => firstYear + i,
+  );
 
   const handleSelectDay = (day: number) => {
     HapticFeedback.impactAsync();
@@ -121,11 +137,20 @@ export const CalendarPickerModal: React.FC<CalendarPickerModalProps> = ({
               <Text style={styles.navArrow}>‹</Text>
             </TouchableOpacity>
 
-            <View style={styles.monthTitleWrapper}>
+            <TouchableOpacity
+              style={styles.monthTitleWrapper}
+              onPress={() => {
+                HapticFeedback.selectionAsync();
+                setPickingYear(p => !p);
+              }}
+              activeOpacity={0.7}
+              accessibilityLabel="Elegir año"
+              testID="calendar-title"
+            >
               <Text style={styles.monthTitle}>
-                {`${MONTH_NAMES[month]} ${year}`}
+                {`${MONTH_NAMES[month]} ${year} ${pickingYear ? '▴' : '▾'}`}
               </Text>
-            </View>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.navButton}
@@ -136,6 +161,30 @@ export const CalendarPickerModal: React.FC<CalendarPickerModalProps> = ({
             </TouchableOpacity>
           </View>
 
+          {pickingYear ? (
+            <View style={styles.yearGrid} testID="calendar-year-grid">
+              {years.map(y => (
+                <TouchableOpacity
+                  key={y}
+                  style={[styles.yearCell, y === year && styles.dayCellSelected]}
+                  onPress={() => handlePickYear(y)}
+                  activeOpacity={0.7}
+                  testID={`calendar-year-${y}`}
+                >
+                  <Text
+                    style={[
+                      styles.dayText,
+                      y === year && styles.dayTextSelected,
+                      y === currentYear && y !== year && styles.dayTextToday,
+                    ]}
+                  >
+                    {y}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <>
           {/* Días de la Semana */}
           <View style={styles.weekdaysRow}>
             {WEEKDAYS.map((wd, i) => (
@@ -181,6 +230,9 @@ export const CalendarPickerModal: React.FC<CalendarPickerModalProps> = ({
               );
             })}
           </View>
+
+            </>
+          )}
 
           {/* Barra Inferior con Atajos y Cerrar */}
           <View style={styles.footerRow}>
@@ -258,6 +310,18 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '600',
     lineHeight: 26,
+  },
+  yearGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 16,
+  },
+  yearCell: {
+    width: '25%',
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekdaysRow: {
     flexDirection: 'row',

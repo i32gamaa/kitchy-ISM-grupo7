@@ -6,6 +6,7 @@ import {
   buildManualProduct,
   daysUntil,
 } from '../src/screens/scanner/ManualEntryModal';
+import { CalendarPickerModal } from '../src/components/CalendarPickerModal';
 import { Provider } from 'react-redux';
 import { store } from '../src/store';
 import { setInventory } from '../src/store/inventorySlice';
@@ -96,5 +97,28 @@ describe('Entrada manual del escáner', () => {
     expect(items[0].unit).toBe('kg');
     expect(items[0].price).toBe(0);
     expect(items[0].houseId).toBe(store.getState().auth.activeHouse.id);
+  });
+
+  it('el calendario permite saltar a otro año tocando el título', () => {
+    const onSelect = jest.fn();
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      r = ReactTestRenderer.create(
+        <CalendarPickerModal
+          visible
+          onClose={jest.fn()}
+          onSelectDate={onSelect}
+        />,
+      );
+    });
+    act(() => find(r, 'calendar-title').props.onPress());
+    act(() => find(r, 'calendar-year-2030').props.onPress());
+    const texts = r.root
+      .findAllByType('Text' as any)
+      .map((n: any) => [].concat(n.props.children).join(''));
+    expect(texts.some((x: string) => x.includes('2030'))).toBe(true);
+    expect(
+      r.root.findAll(n => n.props.testID === 'calendar-year-grid'),
+    ).toHaveLength(0);
   });
 });
