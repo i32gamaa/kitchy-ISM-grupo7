@@ -15,6 +15,7 @@ import {
 } from '../store/inventorySlice';
 import { HouseMember, HouseMessage, InventoryDelta, Recipe } from '../types';
 import { AUTH_TOKEN_KEY, API_BASE_URL } from './api';
+import { resolveAvatarUrl } from '../utils/avatar';
 
 /** El servidor devuelve la cita como `replyTo`; la interfaz la usa como `replyToMessage`. */
 /** El servidor devuelve la foto/vídeo como ruta relativa (/api/...): se resuelve contra el host que ya usa la app. */
@@ -107,7 +108,7 @@ export class SocialCollaborationService {
         const mappedMembers: HouseMember[] = members.map(m => ({
           userId: m.userId || m.UserId,
           fullName: m.fullName || m.FullName,
-          avatarUrl: m.avatarUrl || m.AvatarUrl,
+          avatarUrl: resolveAvatarUrl(m.avatarUrl || m.AvatarUrl),
           role: m.role || m.Role,
           isOnline: m.isOnline ?? m.IsOnline ?? true,
           joinedAt: m.joinedAt || m.JoinedAt || new Date().toISOString(),
@@ -464,7 +465,9 @@ export class SocialCollaborationService {
         },
       );
       if (response.ok) {
-        const members: HouseMember[] = await response.json();
+        const members: HouseMember[] = (
+          (await response.json()) as HouseMember[]
+        ).map(m => ({ ...m, avatarUrl: resolveAvatarUrl(m.avatarUrl) }));
         store.dispatch(setMembers(members));
         return members;
       }

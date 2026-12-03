@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme';
 import { HouseMember } from '../../types';
+import { resolveAvatarUrl } from '../../utils/avatar';
 
 /** Ficha de un miembro del hogar. */
 export const MemberProfileModal: React.FC<{
@@ -49,9 +50,9 @@ export const MemberProfileModal: React.FC<{
             >
               <View style={styles.memberProfileHero}>
                 <View style={styles.memberHeroAvatarWrap}>
-                  {member.avatarUrl ? (
+                  {resolveAvatarUrl(member.avatarUrl) ? (
                     <Image
-                      source={{ uri: member.avatarUrl }}
+                      source={{ uri: resolveAvatarUrl(member.avatarUrl) }}
                       style={styles.memberHeroAvatar}
                     />
                   ) : (

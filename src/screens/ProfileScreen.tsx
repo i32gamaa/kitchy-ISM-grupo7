@@ -12,7 +12,10 @@ import {
 } from 'react-native';
 import { Colors, Typography } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
-import { logout, updateUserProfile } from '../store/authSlice';
+import { logout, updateUserProfile, setAvatarUrl } from '../store/authSlice';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AUTH_TOKEN_KEY, API_BASE_URL } from '../services/api';
+import { resolveAvatarUrl, avatarInitial } from '../utils/avatar';
 import { setCurrentTab, setRadarEnabled } from '../store/hardwareSlice';
 import { ApiService } from '../services/api';
 import { KitchyAlert } from '../services/kitchyAlert';
@@ -63,6 +66,40 @@ export const ProfileScreen: React.FC = () => {
   const [newPwd, setNewPwd] = useState('');
   const [confirmNewPwd, setConfirmNewPwd] = useState('');
 
+  /** Sube la foto al servidor: así el resto de miembros del hogar la ven actualizada en tu ficha. */
+  const uploadAvatar = async (asset: {
+    uri: string;
+    type?: string;
+    fileName?: string;
+  }) => {
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      const form = new FormData();
+      form.append('file', {
+        uri: asset.uri,
+        type: asset.type || 'image/jpeg',
+        name: asset.fileName || 'avatar.jpg',
+      } as any);
+      const res = await fetch(`${API_BASE_URL}/api/user/profile/avatar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const profile = await res.json();
+      dispatch(setAvatarUrl(resolveAvatarUrl(profile.avatarUrl)));
+      KitchyAlert.show(
+        'Foto actualizada',
+        'Tu nueva foto de perfil ya la ven los miembros de tu hogar.',
+      );
+    } catch {
+      KitchyAlert.show(
+        'No se pudo subir la foto',
+        'Revisa la conexión e inténtalo de nuevo.',
+      );
+    }
+  };
+
   const handleChangeAvatar = async () => {
     try {
       const { launchImageLibrary } = require('react-native-image-picker');
@@ -79,13 +116,9 @@ export const ProfileScreen: React.FC = () => {
           ) {
             return;
           }
-          const pickedUri = response.assets[0].uri;
-          if (pickedUri) {
-            dispatch(updateUserProfile({ avatarUrl: pickedUri }));
-            KitchyAlert.show(
-              'Avatar actualizado',
-              'Tu foto de perfil se ha guardado correctamente.',
-            );
+          const asset = response.assets[0];
+          if (asset.uri) {
+            uploadAvatar(asset);
           }
         },
       );
@@ -195,16 +228,16 @@ export const ProfileScreen: React.FC = () => {
             activeOpacity={0.8}
             testID="btn-change-avatar"
           >
-            {auth.avatarUrl ? (
+            {resolveAvatarUrl(auth.avatarUrl) ? (
               <Image
-                source={{ uri: auth.avatarUrl }}
+                source={{ uri: resolveAvatarUrl(auth.avatarUrl) }}
                 style={styles.avatarImage}
                 resizeMode="cover"
               />
             ) : (
               <View style={styles.avatarPlaceholder}>
                 <Text style={styles.avatarInitials}>
-                  {auth.fullName.substring(0, 2).toUpperCase()}
+                  {avatarInitial(auth.fullName)}
                 </Text>
               </View>
             )}

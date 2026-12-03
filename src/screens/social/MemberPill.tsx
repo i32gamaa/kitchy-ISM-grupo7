@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Colors } from '../../theme';
 import { HouseMember } from '../../types';
+import { resolveAvatarUrl } from '../../utils/avatar';
 
 /** Miembro del hogar en la tira superior (avatar, estado en línea y rol). */
 export const MemberPill: React.FC<{
@@ -23,9 +24,9 @@ export const MemberPill: React.FC<{
       activeOpacity={0.7}
     >
       <View style={styles.memberAvatarContainer}>
-        {member.avatarUrl ? (
+        {resolveAvatarUrl(member.avatarUrl) ? (
           <Image
-            source={{ uri: member.avatarUrl }}
+            source={{ uri: resolveAvatarUrl(member.avatarUrl) }}
             style={styles.memberAvatarImg}
           />
         ) : (

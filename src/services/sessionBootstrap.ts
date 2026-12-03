@@ -1,6 +1,7 @@
 import { House } from '../types';
 import { ApiService } from './api';
-import { setHouses, setActiveHouse } from '../store/authSlice';
+import { setHouses, setActiveHouse, setAvatarUrl } from '../store/authSlice';
+import { resolveAvatarUrl } from '../utils/avatar';
 import { setInventory } from '../store/inventorySlice';
 import { ShoppingListSync } from './shoppingListSync';
 import { setShoppingList } from '../store/shoppingListSlice';
@@ -17,16 +18,22 @@ import { setCurrentTab } from '../store/hardwareSlice';
  */
 export async function bootstrapSessionData(
   dispatch: (action: any) => any,
-  preferredHouseId?: string | null
+  preferredHouseId?: string | null,
 ): Promise<House[]> {
   dispatch(setInventory([]));
   dispatch(setShoppingList([]));
   dispatch(clearSocialState());
 
+  // La foto de perfil vive en el servidor: se recupera al abrir sesión (sin foto -> inicial del nombre)
+  const profile = await ApiService.get<{ avatarUrl?: string | null }>(
+    '/api/user/profile',
+  );
+  dispatch(setAvatarUrl(resolveAvatarUrl(profile?.avatarUrl)));
+
   const houses = await ApiService.getHouses();
   dispatch(setHouses({ houses, preferredHouseId }));
 
-  const active = houses.find((h) => h.id === preferredHouseId) ?? houses[0];
+  const active = houses.find(h => h.id === preferredHouseId) ?? houses[0];
   if (active) {
     const items = await ApiService.getInventory(active.id);
     dispatch(setInventory(items));
@@ -41,7 +48,10 @@ export async function bootstrapSessionData(
  * Cambia el hogar activo y recarga sus datos. Se vacían primero el inventario y la lista de la compra para que
  * nunca se vea ni un instante la despensa del hogar anterior (aunque el nuevo esté vacío o no haya red).
  */
-export async function switchActiveHouse(dispatch: (action: any) => any, houseId: string): Promise<void> {
+export async function switchActiveHouse(
+  dispatch: (action: any) => any,
+  houseId: string,
+): Promise<void> {
   dispatch(setActiveHouse(houseId));
   dispatch(setInventory([]));
   dispatch(setShoppingList([]));

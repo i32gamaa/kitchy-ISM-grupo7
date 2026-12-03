@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { House } from '../../types';
+import { avatarInitial, resolveAvatarUrl } from '../../utils/avatar';
 
 /** Cabecera: saludo, selector de hogar, campana de notificaciones y avatar. */
 export const DashboardHeader: React.FC<{
@@ -26,6 +27,12 @@ export const DashboardHeader: React.FC<{
   onOpenNotifications,
   onOpenProfile,
 }) => {
+  // Si la foto no carga (sin red, borrada) se vuelve a la inicial en vez de dejar un círculo vacío
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const resolvedAvatar = resolveAvatarUrl(avatarUrl);
+  useEffect(() => setAvatarFailed(false), [resolvedAvatar]);
+  const shownAvatar = avatarFailed ? undefined : resolvedAvatar;
+
   return (
     <View style={styles.header}>
       <View>
@@ -78,15 +85,16 @@ export const DashboardHeader: React.FC<{
           activeOpacity={0.8}
           testID="btn-dashboard-profile"
         >
-          {avatarUrl ? (
+          {shownAvatar ? (
             <Image
-              source={{ uri: avatarUrl }}
+              source={{ uri: shownAvatar }}
+              onError={() => setAvatarFailed(true)}
               style={styles.userAvatarImg}
               resizeMode="cover"
             />
           ) : (
             <Text style={styles.userAvatarInitial}>
-              {fullName ? fullName.charAt(0).toUpperCase() : 'U'}
+              {avatarInitial(fullName)}
             </Text>
           )}
         </TouchableOpacity>
@@ -181,7 +189,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#000000',
+    backgroundColor: '#3A3A3C',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',

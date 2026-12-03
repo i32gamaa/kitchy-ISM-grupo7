@@ -21,8 +21,6 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Admin del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl:
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
     birthDate: '15/04/2001',
     bio: 'Cocinando rico todos los días y organizando la despensa.',
   },
@@ -33,8 +31,6 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Miembro del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 25 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
     birthDate: '22/09/2000',
     bio: 'Especialista en carnes y compras exprés en Mercadona.',
   },
@@ -45,8 +41,6 @@ const DEFAULT_MEMBERS: HouseMember[] = [
     role: 'Miembro del Hogar',
     isOnline: true,
     joinedAt: new Date(Date.now() - 20 * 24 * 3600 * 1000).toISOString(),
-    avatarUrl:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
     birthDate: '08/11/2002',
     bio: 'Control de caducidades y batch cooking los domingos.',
   },

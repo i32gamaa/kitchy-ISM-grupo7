@@ -51,7 +51,7 @@ const initialState: AuthState = {
   userId: 'aleja',
   fullName: 'Alejandro Gallardo',
   email: 'aleja@uco.es',
-  avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200',
+  avatarUrl: undefined, // sin foto: se muestra la inicial del nombre
   activeHouse: initialHouses[0],
   availableHouses: initialHouses,
   membersInActiveHouse: [
@@ -73,7 +73,7 @@ export const authSlice = createSlice({
         email: string;
         fullName: string;
         defaultHouseId?: string;
-      }>
+      }>,
     ) => {
       state.token = action.payload.token;
       state.isAuthenticated = true;
@@ -82,7 +82,7 @@ export const authSlice = createSlice({
       state.fullName = action.payload.fullName;
       if (action.payload.defaultHouseId) {
         const found = state.availableHouses.find(
-          (h) => h.id === action.payload.defaultHouseId
+          h => h.id === action.payload.defaultHouseId,
         );
         if (found) {
           state.activeHouse = found;
@@ -91,26 +91,34 @@ export const authSlice = createSlice({
     },
     // El reinicio completo del estado lo hace el rootReducer (store/index.ts); la limpieza de servicios
     // (radar, SignalR, voz) vive en services/sessionService.ts: un reducer debe ser una función pura.
-    logout: (state) => {
+    logout: state => {
       state.token = null;
       state.isAuthenticated = false;
     },
+    /** Foto de perfil del servidor (undefined = sin foto -> inicial del nombre). */
+    setAvatarUrl: (state, action: PayloadAction<string | undefined>) => {
+      state.avatarUrl = action.payload;
+    },
     updateUserProfile: (
       state,
-      action: PayloadAction<{ fullName?: string; email?: string; avatarUrl?: string }>
+      action: PayloadAction<{
+        fullName?: string;
+        email?: string;
+        avatarUrl?: string;
+      }>,
     ) => {
       if (action.payload.fullName) state.fullName = action.payload.fullName;
       if (action.payload.email) state.email = action.payload.email;
       if (action.payload.avatarUrl) state.avatarUrl = action.payload.avatarUrl;
     },
     setActiveHouse: (state, action: PayloadAction<string>) => {
-      const found = state.availableHouses.find((h) => h.id === action.payload);
+      const found = state.availableHouses.find(h => h.id === action.payload);
       if (found) {
         state.activeHouse = found;
       }
     },
     addHouse: (state, action: PayloadAction<House>) => {
-      if (!state.availableHouses.some((h) => h.id === action.payload.id)) {
+      if (!state.availableHouses.some(h => h.id === action.payload.id)) {
         state.availableHouses.push(action.payload);
       }
       state.activeHouse = action.payload;
@@ -119,15 +127,24 @@ export const authSlice = createSlice({
      * Sustituye los hogares por los reales del servidor y elige el activo: el indicado, si pertenece al usuario,
      * si no el primero; sin hogares queda NO_HOUSE.
      */
-    setHouses: (state, action: PayloadAction<{ houses: House[]; preferredHouseId?: string | null }>) => {
+    setHouses: (
+      state,
+      action: PayloadAction<{
+        houses: House[];
+        preferredHouseId?: string | null;
+      }>,
+    ) => {
       const { houses, preferredHouseId } = action.payload;
       state.availableHouses = houses;
       state.activeHouse =
-        houses.find((h) => h.id === preferredHouseId) ?? houses[0] ?? NO_HOUSE;
+        houses.find(h => h.id === preferredHouseId) ?? houses[0] ?? NO_HOUSE;
     },
     setAvailableHouses: (state, action: PayloadAction<House[]>) => {
       state.availableHouses = action.payload;
-      if (!state.availableHouses.some((h) => h.id === state.activeHouse.id) && state.availableHouses.length > 0) {
+      if (
+        !state.availableHouses.some(h => h.id === state.activeHouse.id) &&
+        state.availableHouses.length > 0
+      ) {
         state.activeHouse = state.availableHouses[0];
       }
     },
@@ -138,6 +155,7 @@ export const {
   setCredentials,
   logout,
   updateUserProfile,
+  setAvatarUrl,
   setActiveHouse,
   addHouse,
   setAvailableHouses,
@@ -145,4 +163,3 @@ export const {
 } = authSlice.actions;
 
 export default authSlice.reducer;
-

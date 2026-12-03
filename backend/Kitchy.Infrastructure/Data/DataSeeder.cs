@@ -12,6 +12,16 @@ namespace Kitchy.Infrastructure.Data
         {
             await context.Database.EnsureCreatedAsync();
 
+            // Limpieza: antes los usuarios de demostración llevaban una foto de mujer por defecto; ahora sin foto se
+            // muestra la inicial del nombre, así que se retira esa foto de las bases de datos ya creadas.
+            var legacyDefault = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200";
+            var withLegacy = await context.Users.Where(u => u.AvatarUrl == legacyDefault).ToListAsync();
+            if (withLegacy.Count > 0)
+            {
+                foreach (var u in withLegacy) u.AvatarUrl = null;
+                await context.SaveChangesAsync();
+            }
+
             var demoHouseId = Guid.Parse("a0000000-0000-0000-0000-000000000001");
             if (!await context.Houses.AnyAsync(h => h.Id == demoHouseId))
             {
@@ -44,7 +54,7 @@ namespace Kitchy.Infrastructure.Data
                             Email = "aleja@uco.es",
                             PasswordHash = defaultPasswordHash,
                             FullName = "Alejandro Gallardo",
-                            AvatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
+                            AvatarUrl = null, // sin foto: la app muestra la inicial del nombre
                             CreatedAt = DateTime.UtcNow,
                             UpdatedAt = DateTime.UtcNow
                         },

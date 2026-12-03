@@ -31,7 +31,7 @@ namespace Kitchy.Services.Implementations
                     UserId: userId,
                     Email: $"{userId}@uco.es",
                     FullName: userId.Equals("aleja", StringComparison.OrdinalIgnoreCase) ? "Alejandro Gallardo" : "Usuario Kitchy",
-                    AvatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
+                    AvatarUrl: null,
                     CreatedAt: DateTime.UtcNow.AddMonths(-3),
                     Houses: new List<HouseSummaryDto>
                     {
