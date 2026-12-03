@@ -17,9 +17,22 @@ import { HouseMember, HouseMessage, InventoryDelta, Recipe } from '../types';
 import { AUTH_TOKEN_KEY, API_BASE_URL } from './api';
 
 /** El servidor devuelve la cita como `replyTo`; la interfaz la usa como `replyToMessage`. */
+/** El servidor devuelve la foto/vídeo como ruta relativa (/api/...): se resuelve contra el host que ya usa la app. */
+export function resolveMediaUrl(url?: string | null): string | undefined {
+  if (!url) return url ?? undefined;
+  return url.startsWith('/') ? `${API_BASE_URL}${url}` : url;
+}
+
 export function normalizeServerMessage(raw: any): HouseMessage {
   if (!raw) return raw;
-  const { replyTo, ...rest } = raw;
+  const { replyTo, ...base } = raw;
+  const rest = {
+    ...base,
+    ...(base.mediaUrl ? { mediaUrl: resolveMediaUrl(base.mediaUrl) } : {}),
+    ...(base.mediaThumbnailUrl
+      ? { mediaThumbnailUrl: resolveMediaUrl(base.mediaThumbnailUrl) }
+      : {}),
+  };
   return replyTo && !rest.replyToMessage
     ? { ...rest, replyToMessage: replyTo }
     : rest;
@@ -349,7 +362,9 @@ export class SocialCollaborationService {
       );
 
       if (response.ok) {
-        const confirmed: HouseMessage = await response.json();
+        const confirmed: HouseMessage = normalizeServerMessage(
+          await response.json(),
+        );
         targetStore.dispatch(
           confirmMessageSent({ tempId, confirmedMessage: confirmed }),
         );

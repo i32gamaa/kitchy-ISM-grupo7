@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Kitchy.Core.DTOs;
@@ -19,13 +20,17 @@ namespace Kitchy.API.Controllers
     {
         private readonly IHouseSocialService _socialService;
         private readonly IHouseRepository _houseRepo;
+        private readonly string _mediaRoot;
 
+        // El entorno es opcional para no romper a quien construya el controlador sin él (tests): usa la carpeta temporal.
         public HouseSocialController(
             IHouseSocialService socialService,
-            IHouseRepository houseRepo)
+            IHouseRepository houseRepo,
+            IWebHostEnvironment? env = null)
         {
             _socialService = socialService;
             _houseRepo = houseRepo;
+            _mediaRoot = Path.Combine(env?.ContentRootPath ?? Path.GetTempPath(), "App_Data", "chat-media");
         }
 
         [HttpGet("members")]
@@ -117,24 +122,72 @@ namespace Kitchy.API.Controllers
                 return BadRequest(new { message = error });
             }
 
-            // In local/hybrid setup: simulate Supabase Storage bucket 'house-chat-media'
             var isVideo = file.ContentType.StartsWith("video/") || file.FileName.EndsWith(".mp4") || file.FileName.EndsWith(".mov");
             var safeName = System.Text.RegularExpressions.Regex.Replace(System.IO.Path.GetFileName(file.FileName ?? "archivo"), @"[^A-Za-z0-9._-]", "_");
             if (safeName.Length > 60) safeName = safeName.Substring(safeName.Length - 60);
-            var mockBucketUrl = $"https://supabase.kitchy.local/storage/v1/object/public/house-chat-media/{houseId}/{Guid.NewGuid()}_{safeName}";
+
+            // Se guarda el archivo de verdad (antes se devolvía una URL inventada que no cargaba nunca). El nombre lleva un
+            // GUID imposible de adivinar y vive bajo la carpeta del hogar, y la ruta devuelta es relativa para que el
+            // cliente la resuelva contra el host que ya usa (localhost por adb reverse, IP, dominio...).
+            var storedName = $"{Guid.NewGuid():N}_{safeName}";
+            var houseDir = Path.Combine(_mediaRoot, houseId.ToString("N"));
+            Directory.CreateDirectory(houseDir);
+            memoryStream.Position = 0;
+            await using (var fs = System.IO.File.Create(Path.Combine(houseDir, storedName)))
+            {
+                await memoryStream.CopyToAsync(fs);
+            }
+
+            var mediaUrl = $"/api/houses/{houseId}/media/{storedName}";
             var thumbnailUrl = isVideo
                 ? "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400"
-                : mockBucketUrl;
+                : mediaUrl;
 
             var messageDto = new CreateHouseMessageDto(
                 Content: content ?? (isVideo ? "Vídeo compartido" : "Foto compartida"),
                 MessageType: isVideo ? "VIDEO" : "IMAGE",
-                MediaUrl: mockBucketUrl,
+                MediaUrl: mediaUrl,
                 MediaThumbnailUrl: thumbnailUrl
             );
 
             var created = await _socialService.PostMessageAsync(houseId, CurrentUserId, messageDto);
             return Ok(created);
+        }
+
+        /// <summary>
+        /// Sirve una foto/vídeo del chat. Es anónimo a propósito: el componente Image/Video del móvil no envía el JWT, y el
+        /// acceso lo protege el nombre con GUID aleatorio (no listable) más la validación estricta del nombre de archivo.
+        /// </summary>
+        [HttpGet("media/{fileName}")]
+        [AllowAnonymous]
+        public IActionResult GetMedia(Guid houseId, string fileName)
+        {
+            // Solo nombres generados por nosotros: evita rutas relativas (../) y accesos fuera de la carpeta del hogar
+            if (!System.Text.RegularExpressions.Regex.IsMatch(fileName, @"^[0-9a-f]{32}_[A-Za-z0-9._-]{1,60}$"))
+            {
+                return NotFound();
+            }
+
+            var path = Path.Combine(_mediaRoot, houseId.ToString("N"), fileName);
+            if (!System.IO.File.Exists(path))
+            {
+                return NotFound();
+            }
+
+            var ext = Path.GetExtension(fileName).ToLowerInvariant();
+            var contentType = ext switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".mp4" => "video/mp4",
+                ".mov" => "video/quicktime",
+                _ => "application/octet-stream",
+            };
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return PhysicalFile(path, contentType, enableRangeProcessing: true);
         }
     }
 }

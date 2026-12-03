@@ -103,3 +103,6 @@ android/app/src/main/assets/index.android.bundle
 
 # Capturas e informes de la auditoria visual (npm run ui:audit)
 ui-audit/
+
+# Archivos subidos al chat (fotos/vídeos)
+backend/**/App_Data/
