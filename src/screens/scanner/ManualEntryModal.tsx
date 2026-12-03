@@ -20,6 +20,7 @@ import { KitchyAlert } from '../../services/kitchyAlert';
 import { HapticFeedback } from '../../services/haptics';
 import { sanitizeNumber, categorizeProduct } from '../../utils/sanitizer';
 import { getProductImageUrl } from '../../utils/receiptOcrParser';
+import { useKeyboard } from '../../hooks/useKeyboard';
 
 /** Unidades más habituales: el usuario elige con un toque en vez de escribirlas. */
 export const MANUAL_UNITS: Array<{ value: string; label: string }> = [
@@ -82,6 +83,7 @@ export const ManualEntryModal: React.FC<{
   onClose: () => void;
   onAdd: (p: DetectedProduct) => void;
 }> = ({ visible, onClose, onAdd }) => {
+  const keyboard = useKeyboard();
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('ud');
@@ -146,15 +148,18 @@ export const ManualEntryModal: React.FC<{
       <KeyboardSafeView style={styles.modalOverlay}>
         <View style={styles.manualModalCard}>
           <ScrollView
+            style={styles.manualScroll}
             {...keyboardScrollProps}
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.manualModalTitle}>
               Introducir Alimento a Mano
             </Text>
-            <Text style={styles.manualModalSub}>
-              Añade uno o varios productos sin necesidad del sensor físico.
-            </Text>
+            {keyboard.height === 0 && (
+              <Text style={styles.manualModalSub}>
+                Añade uno o varios productos sin necesidad del sensor físico.
+              </Text>
+            )}
 
             {addedCount > 0 && (
               <View style={styles.addedBanner} testID="manual-added-banner">
@@ -259,33 +264,34 @@ export const ManualEntryModal: React.FC<{
                 </TouchableOpacity>
               ))}
             </View>
-
-            <View style={styles.manualModalActions}>
-              <TouchableOpacity
-                style={styles.manualCancelBtn}
-                onPress={close}
-                testID="manual-close"
-              >
-                <Text style={styles.manualCancelText}>
-                  {addedCount > 0 ? 'Terminar' : 'Cancelar'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.manualAnotherBtn}
-                onPress={() => addProduct(true)}
-                testID="manual-add-another"
-              >
-                <Text style={styles.manualAnotherText}>Añadir otro</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.manualConfirmBtn}
-                onPress={() => addProduct(false)}
-                testID="manual-add"
-              >
-                <Text style={styles.manualConfirmText}>Añadir</Text>
-              </TouchableOpacity>
-            </View>
           </ScrollView>
+
+          {/* Botones fijos fuera del scroll: nunca quedan tapados por el teclado */}
+          <View style={styles.manualModalActions}>
+            <TouchableOpacity
+              style={styles.manualCancelBtn}
+              onPress={close}
+              testID="manual-close"
+            >
+              <Text style={styles.manualCancelText}>
+                {addedCount > 0 ? 'Terminar' : 'Cancelar'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.manualAnotherBtn}
+              onPress={() => addProduct(true)}
+              testID="manual-add-another"
+            >
+              <Text style={styles.manualAnotherText}>Añadir otro</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.manualConfirmBtn}
+              onPress={() => addProduct(false)}
+              testID="manual-add"
+            >
+              <Text style={styles.manualConfirmText}>Añadir</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardSafeView>
 
@@ -424,6 +430,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
+  manualScroll: { flexShrink: 1 },
   manualModalActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

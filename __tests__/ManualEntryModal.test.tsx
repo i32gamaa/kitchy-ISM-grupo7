@@ -7,6 +7,7 @@ import {
   daysUntil,
 } from '../src/screens/scanner/ManualEntryModal';
 import { CalendarPickerModal } from '../src/components/CalendarPickerModal';
+import { buildInventoryItems } from '../src/screens/scanner/saveDetectedProducts';
 import { Provider } from 'react-redux';
 import { store } from '../src/store';
 import { setInventory } from '../src/store/inventorySlice';
@@ -120,5 +121,38 @@ describe('Entrada manual del escáner', () => {
     expect(
       r.root.findAll(n => n.props.testID === 'calendar-year-grid'),
     ).toHaveLength(0);
+  });
+
+  it('la caducidad elegida manda sobre la estimada por categoría', () => {
+    const far = new Date(Date.now() + 1473 * 86400000);
+    const [item] = buildInventoryItems(
+      [
+        buildManualProduct({
+          name: 'Pasta',
+          quantity: '1',
+          unit: 'kg',
+          expiration: far,
+        }),
+      ],
+      'h',
+      'u',
+    );
+    expect(item.remainingDays).toBeGreaterThan(1400);
+    expect(item.urgencyLevel).toBe('Green');
+
+    const soon = new Date(Date.now() + 20 * 3600 * 1000);
+    const [urgent] = buildInventoryItems(
+      [
+        buildManualProduct({
+          name: 'Pasta',
+          quantity: '1',
+          unit: 'kg',
+          expiration: soon,
+        }),
+      ],
+      'h',
+      'u',
+    );
+    expect(urgent.urgencyLevel).toBe('Red');
   });
 });

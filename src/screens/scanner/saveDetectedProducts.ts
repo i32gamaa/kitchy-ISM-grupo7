@@ -17,7 +17,27 @@ export function buildInventoryItems(
     const isAmber =
       p.category === 'Lácteos y Huevos' ||
       p.name.toLowerCase().includes('huevo');
-    const remainingDays = isRed ? 1 : isAmber ? 2 : 14;
+    // Sin fecha explícita se estima por categoría; con fecha (elegida a mano o leída del ticket) manda la fecha
+    const fallbackDays = isRed ? 1 : isAmber ? 2 : 14;
+    const expirationDate =
+      p.estimatedExpiration ||
+      new Date(Date.now() + fallbackDays * 24 * 3600 * 1000).toISOString();
+    const expMs = new Date(expirationDate).getTime();
+    const remainingDays =
+      p.estimatedExpiration && !isNaN(expMs)
+        ? Math.max(0, Math.ceil((expMs - Date.now()) / (24 * 3600 * 1000)))
+        : fallbackDays;
+    const urgencyLevel: InventoryItem['urgencyLevel'] = p.estimatedExpiration
+      ? remainingDays <= 1
+        ? 'Red'
+        : remainingDays <= 2
+        ? 'Amber'
+        : 'Green'
+      : isRed
+      ? 'Red'
+      : isAmber
+      ? 'Amber'
+      : 'Green';
 
     return {
       id: `scan-${Date.now()}-${idx}`,
@@ -25,9 +45,7 @@ export function buildInventoryItems(
       name: sanitizeText(p.name, 60),
       quantity: sanitizeNumber(p.quantity, 1, 0.1, 1000),
       unit: p.unit || 'ud',
-      expirationDate:
-        p.estimatedExpiration ||
-        new Date(Date.now() + remainingDays * 24 * 3600 * 1000).toISOString(),
+      expirationDate,
       location:
         p.category === 'Carne' ||
         p.category === 'Pescado' ||
@@ -38,7 +56,7 @@ export function buildInventoryItems(
       price: p.unitPrice > 0 ? sanitizeNumber(p.unitPrice, 1.5, 0.01, 1000) : 0,
       purchaseDate: new Date().toISOString(),
       addedByUserId: userId,
-      urgencyLevel: isRed ? 'Red' : isAmber ? 'Amber' : 'Green',
+      urgencyLevel,
       remainingDays,
       imageUrl: p.imageUrl,
       category: p.category,

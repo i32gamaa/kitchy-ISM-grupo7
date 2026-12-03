@@ -268,6 +268,8 @@ const styles = StyleSheet.create({
   },
   container: {
     width: '100%',
+    // En horizontal/tablet no se estira a todo el ancho: un calendario de 440 dp es cómodo de usar
+    maxWidth: 440,
     backgroundColor: '#1C1C1E',
     borderRadius: 24,
     padding: 20,
