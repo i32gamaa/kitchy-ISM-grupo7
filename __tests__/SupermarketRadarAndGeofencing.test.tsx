@@ -21,6 +21,11 @@ import {
 } from '../src/services/supermarketPoiService';
 import { KitchyAlert } from '../src/services/kitchyAlert';
 
+// Sin red real: el radar consulta Overpass y los tests no deben depender de internet
+beforeAll(() => {
+  (globalThis as any).fetch = jest.fn(() => Promise.reject(new Error('offline')));
+});
+
 describe('⚡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo ⚡', () => {
   beforeEach(async () => {
     jest.clearAllMocks();

@@ -18,7 +18,8 @@ function loadNotifee(): { notifee: any; enums: any } | null {
   try {
     const mod = require('@notifee/react-native');
     const notifee = mod?.default ?? mod;
-    if (!notifee || typeof notifee.displayNotification !== 'function') return null;
+    if (!notifee || typeof notifee.displayNotification !== 'function')
+      return null;
     return {
       notifee,
       enums: {
@@ -76,7 +77,9 @@ export const RadarNotifications = {
     try {
       if (!foregroundTaskRegistered) {
         // El "runner" nunca resuelve: el servicio vive hasta stopForegroundService()
-        lib.notifee.registerForegroundService(() => new Promise<void>(() => {}));
+        lib.notifee.registerForegroundService(
+          () => new Promise<void>(() => {}),
+        );
         foregroundTaskRegistered = true;
       }
       await ensureChannels(lib.notifee, lib.enums);
@@ -88,7 +91,10 @@ export const RadarNotifications = {
           channelId: SERVICE_CHANNEL_ID,
           asForegroundService: true,
           ongoing: true,
-          foregroundServiceTypes: [lib.enums.AndroidForegroundServiceType?.FOREGROUND_SERVICE_TYPE_LOCATION],
+          foregroundServiceTypes: [
+            lib.enums.AndroidForegroundServiceType
+              ?.FOREGROUND_SERVICE_TYPE_LOCATION,
+          ],
           pressAction: { id: 'default', launchActivity: 'default' },
           smallIcon: 'ic_launcher',
         },
@@ -110,6 +116,24 @@ export const RadarNotifications = {
     }
   },
 
+  /**
+   * Toque en la notificación con la app en SEGUNDO PLANO (no cerrada): notifee entrega ese evento por
+   * onBackgroundEvent, no por onForegroundEvent. Se registra una vez al arrancar (index.js).
+   */
+  registerBackgroundPress(onOpenList: () => void): void {
+    const lib = loadNotifee();
+    if (!lib || typeof lib.notifee.onBackgroundEvent !== 'function') return;
+    try {
+      lib.notifee.onBackgroundEvent(async ({ type, detail }: any) => {
+        // type 1 = PRESS
+        if (type === 1 && detail?.notification?.data?.openTab === 'list')
+          onOpenList();
+      });
+    } catch {
+      // sin notifee (tests/emulador)
+    }
+  },
+
   /** Qué hacer al tocar una notificación del radar (abrir la lista). Devuelve la función de limpieza. */
   subscribeToPress(onOpenList: () => void): () => void {
     const lib = loadNotifee();
@@ -121,10 +145,13 @@ export const RadarNotifications = {
           if (initial?.notification?.data?.openTab === 'list') onOpenList();
         })
         .catch(() => {});
-      const unsubscribe = lib.notifee.onForegroundEvent?.(({ type, detail }: any) => {
-        // type 1 = PRESS
-        if (type === 1 && detail?.notification?.data?.openTab === 'list') onOpenList();
-      });
+      const unsubscribe = lib.notifee.onForegroundEvent?.(
+        ({ type, detail }: any) => {
+          // type 1 = PRESS
+          if (type === 1 && detail?.notification?.data?.openTab === 'list')
+            onOpenList();
+        },
+      );
       return typeof unsubscribe === 'function' ? unsubscribe : () => {};
     } catch {
       return () => {};

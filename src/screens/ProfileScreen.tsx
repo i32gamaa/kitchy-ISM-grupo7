@@ -25,6 +25,7 @@ import {
 } from '../components/KeyboardSafeView';
 import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
+import { SupermarketPoiService } from '../services/supermarketPoiService';
 import { performLogout } from '../services/sessionService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 
@@ -48,6 +49,60 @@ export const ProfileScreen: React.FC = () => {
       dispatch(setRadarEnabled(true));
       SupermarketRadarService.setRadarEnabled(true);
       SupermarketRadarService.requestNativePermissions();
+    }
+  };
+
+  const [isCheckingRadar, setIsCheckingRadar] = useState(false);
+  const pendingShoppingCount = useAppSelector(
+    state => state.shoppingList.items.filter(i => !i.isChecked).length,
+  );
+
+  /** Prueba el radar con la ubicación real sin moverte; si no hay súper cerca permite guardar este punto como tal. */
+  const handleCheckRadarNow = async () => {
+    setIsCheckingRadar(true);
+    try {
+      const result = await SupermarketRadarService.checkNow(
+        dispatch,
+        pendingShoppingCount,
+      );
+      const coords = result.coords;
+      const buttons: any[] = [{ text: 'Cerrar', style: 'cancel' }];
+      if (result.canFireTest && coords) {
+        buttons.push({
+          text: 'Probar aviso en 10 s',
+          onPress: () => {
+            KitchyAlert.show(
+              'Aviso en 10 segundos',
+              'Pulsa el botón de inicio para dejar Kitchy en segundo plano y verás la notificación del sistema.',
+            );
+            SupermarketRadarService.fireTestAlert(
+              coords,
+              pendingShoppingCount,
+              dispatch,
+            );
+          },
+        });
+      }
+      if (result.canSaveSpot && coords) {
+        buttons.push({
+          text: 'Guardar este punto como súper',
+          onPress: async () => {
+            await SupermarketPoiService.addCustomSupermarket(
+              coords,
+              'Mi supermercado',
+            );
+            KitchyAlert.show(
+              'Súper guardado',
+              'El radar avisará cuando estés a menos de 150 m de este punto.',
+            );
+          },
+        });
+      }
+      KitchyAlert.show(result.title, result.message, buttons, {
+        badge: 'Radar Kitchy',
+      });
+    } finally {
+      setIsCheckingRadar(false);
     }
   };
 
@@ -353,6 +408,23 @@ export const ProfileScreen: React.FC = () => {
             testID="switch-profile-radar"
           />
         </View>
+
+        {isRadarEnabled && (
+          <TouchableOpacity
+            style={styles.radarCheckBtn}
+            onPress={handleCheckRadarNow}
+            disabled={isCheckingRadar}
+            activeOpacity={0.8}
+            testID="btn-radar-check-now"
+          >
+            <VectorIcon name="radar" size={16} color={Colors.primaryGreen} />
+            <Text style={styles.radarCheckText}>
+              {isCheckingRadar
+                ? 'Comprobando…'
+                : 'Comprobar radar ahora con mi ubicación'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Sección de Información y Ayuda */}
         <Text style={styles.sectionHeader}>INFORMACIÓN Y AYUDA</Text>
@@ -732,6 +804,24 @@ export const ProfileScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  radarCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    marginTop: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.35)',
+    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    paddingHorizontal: 14,
+  },
+  radarCheckText: {
+    color: Colors.primaryGreen,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   container: {
     flex: 1,
     backgroundColor: '#121212',

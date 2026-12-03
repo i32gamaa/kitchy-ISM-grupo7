@@ -15,6 +15,13 @@ const nf = notifee as unknown as Record<string, jest.Mock>;
 const NEAR_SUPERMARKET = { coords: { latitude: 37.8823, longitude: -4.793 } };
 const FAR_AWAY = { coords: { latitude: 40.4168, longitude: -3.7038 } };
 
+// Sin red real: el radar consulta Overpass y los tests no deben depender de internet
+beforeAll(() => {
+  (globalThis as any).fetch = jest.fn(() =>
+    Promise.reject(new Error('offline')),
+  );
+});
+
 describe('Radar con ubicación real (Geolocation + Notifee)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -28,13 +35,20 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
   afterEach(() => jest.restoreAllMocks());
 
   const start = (pendingCount = 2, dispatch = jest.fn()) =>
-    SupermarketRadarService.syncTrackingState({ isAuthenticated: true, pendingCount, activeHouseId: 'h1', dispatch });
+    SupermarketRadarService.syncTrackingState({
+      isAuthenticated: true,
+      pendingCount,
+      activeHouseId: 'h1',
+      dispatch,
+    });
 
   test('con sesión, radar activo y productos pendientes arranca watchPosition con filtro de 100 m', async () => {
     await start();
 
     expect(geo.watchPosition).toHaveBeenCalledTimes(1);
-    expect(geo.watchPosition.mock.calls[0][2]).toMatchObject({ distanceFilter: 100 });
+    expect(geo.watchPosition.mock.calls[0][2]).toMatchObject({
+      distanceFilter: 100,
+    });
     expect(SupermarketRadarService.isMonitoring()).toBe(true);
   });
 
@@ -55,10 +69,12 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
 
   test('sin permiso de ubicación NO rastrea', async () => {
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
-    jest.spyOn(SupermarketRadarService, 'requestNativePermissions').mockResolvedValue({
-      foregroundGranted: false,
-      backgroundGranted: false,
-    });
+    jest
+      .spyOn(SupermarketRadarService, 'requestNativePermissions')
+      .mockResolvedValue({
+        foregroundGranted: false,
+        backgroundGranted: false,
+      });
 
     await start();
 
@@ -70,7 +86,10 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
     const req = jest
       .spyOn(SupermarketRadarService, 'requestNativePermissions')
-      .mockResolvedValue({ foregroundGranted: false, backgroundGranted: false });
+      .mockResolvedValue({
+        foregroundGranted: false,
+        backgroundGranted: false,
+      });
 
     await start(1);
     await start(2);
@@ -87,7 +106,11 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
     await geo.watchPosition.mock.calls[0][0](NEAR_SUPERMARKET);
 
     expect(KitchyAlert.show).toHaveBeenCalled();
-    expect(nf.displayNotification.mock.calls.filter((c) => c[0].android?.asForegroundService !== true)).toHaveLength(0);
+    expect(
+      nf.displayNotification.mock.calls.filter(
+        c => c[0].android?.asForegroundService !== true,
+      ),
+    ).toHaveLength(0);
   });
 
   test('en segundo plano el aviso es una notificación del sistema', async () => {
@@ -140,5 +163,70 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
     expect(geo.clearWatch).toHaveBeenCalled();
     expect(nf.stopForegroundService).toHaveBeenCalled();
     expect(SupermarketRadarService.isMonitoring()).toBe(false);
+  });
+
+  describe('Comprobar radar ahora (ubicación real, una vez)', () => {
+    const giveLocation = (c: any) =>
+      (Geolocation as any).getCurrentPosition.mockImplementation((ok: any) =>
+        ok({ coords: { ...c.coords, accuracy: 20 } }),
+      );
+
+    test('cerca de un súper con productos pendientes: lanza el aviso real', async () => {
+      giveLocation(NEAR_SUPERMARKET);
+      const r = await SupermarketRadarService.checkNow(jest.fn(), 3);
+      expect(r.title).toContain('súper detectado');
+      expect(r.canFireTest).toBe(true);
+      // solo diagnostica: el aviso real se lanza aparte, con el botón «Probar aviso en 10 s»
+      expect(KitchyAlert.show).not.toHaveBeenCalled();
+      await SupermarketRadarService.fireTestAlert(r.coords!, 3, jest.fn(), 0);
+      expect(KitchyAlert.show).toHaveBeenCalled();
+    });
+
+    test('cerca de un súper pero sin pendientes: lo dice y no avisa', async () => {
+      giveLocation(NEAR_SUPERMARKET);
+      const r = await SupermarketRadarService.checkNow(jest.fn(), 0);
+      expect(r.message).toContain('no tiene productos pendientes');
+      expect(KitchyAlert.show).not.toHaveBeenCalled();
+    });
+
+    test('lejos de todo: ofrece guardar el punto como súper y avisa de que el mapa no respondió', async () => {
+      giveLocation(FAR_AWAY);
+      const r = await SupermarketRadarService.checkNow(jest.fn(), 3);
+      expect(r.canSaveSpot).toBe(true);
+      expect(r.message).toContain('mapa en línea no respondió');
+    });
+
+    test('sin señal de ubicación: lo explica', async () => {
+      (Geolocation as any).getCurrentPosition.mockImplementation(
+        (_ok: any, err: any) => err({}),
+      );
+      const r = await SupermarketRadarService.checkNow(jest.fn(), 3);
+      expect(r.title).toBe('Sin señal de ubicación');
+    });
+  });
+});
+
+describe('Toque en la notificación del radar (segundo plano)', () => {
+  test('registra el manejador y abre la lista al pulsar', () => {
+    const {
+      RadarNotifications,
+    } = require('../src/services/radarNotifications');
+    const nf2 = require('@notifee/react-native').default;
+    let handler: any;
+    nf2.onBackgroundEvent = jest.fn((h: any) => {
+      handler = h;
+    });
+    const open = jest.fn();
+    RadarNotifications.registerBackgroundPress(open);
+    expect(nf2.onBackgroundEvent).toHaveBeenCalled();
+    handler({
+      type: 1,
+      detail: { notification: { data: { openTab: 'list' } } },
+    });
+    handler({
+      type: 3,
+      detail: { notification: { data: { openTab: 'list' } } },
+    });
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

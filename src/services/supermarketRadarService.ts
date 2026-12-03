@@ -10,7 +10,8 @@ import {
 } from './supermarketPoiService';
 
 export const STORAGE_RADAR_ENABLED_KEY = '@kitchy_supermarket_radar_enabled';
-export const STORAGE_LAST_RADAR_ALERT_KEY = '@kitchy_radar_last_alert_timestamp';
+export const STORAGE_LAST_RADAR_ALERT_KEY =
+  '@kitchy_radar_last_alert_timestamp';
 
 // Cooldown estricto anti-spam: 1 hora obligatoria según directiva de negocio
 export const RADAR_COOLDOWN_MS = 60 * 60 * 1000;
@@ -24,7 +25,7 @@ export interface RadarEvaluationResult {
 
 /**
  * SupermarketRadarService: Motor nativo de geofencing y rastreo en segundo plano.
- * 
+ *
  * Principios Arquitectónicos:
  * 1. Background Location Real: Requiere permiso nativo "Permitir todo el tiempo".
  * 2. POI < 150m: Cruce en tiempo real con OpenStreetMap Overpass y base de datos offline.
@@ -57,7 +58,9 @@ export class SupermarketRadarService {
   private static async hasFineLocation(): Promise<boolean> {
     if (Platform.OS !== 'android') return true;
     try {
-      return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+      return await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      );
     } catch {
       return false;
     }
@@ -87,7 +90,7 @@ export class SupermarketRadarService {
             'Kitchy necesita acceso a tu ubicación para avisarte cuando pases cerca de un supermercado si tienes productos pendientes en tu lista.',
           buttonPositive: 'Permitir',
           buttonNegative: 'Cancelar',
-        }
+        },
       );
 
       const foregroundGranted =
@@ -98,9 +101,14 @@ export class SupermarketRadarService {
       }
 
       // 2. Permiso de notificaciones en Android 13+ (API 33+)
-      if (Platform.Version >= 33 && (PermissionsAndroid.PERMISSIONS as any).POST_NOTIFICATIONS) {
+      if (
+        Platform.Version >= 33 &&
+        (PermissionsAndroid.PERMISSIONS as any).POST_NOTIFICATIONS
+      ) {
         try {
-          await PermissionsAndroid.request((PermissionsAndroid.PERMISSIONS as any).POST_NOTIFICATIONS);
+          await PermissionsAndroid.request(
+            (PermissionsAndroid.PERMISSIONS as any).POST_NOTIFICATIONS,
+          );
         } catch {
           // Continuar aunque se deniegue
         }
@@ -113,16 +121,13 @@ export class SupermarketRadarService {
         'android.permission.ACCESS_BACKGROUND_LOCATION';
 
       if (bgPermission) {
-        const bgResult = await PermissionsAndroid.request(
-          bgPermission,
-          {
-            title: 'Ubicación Todo el Tiempo',
-            message:
-              'Selecciona "Permitir todo el tiempo" para que el radar te avise automáticamente incluso con la app cerrada y la pantalla apagada.',
-            buttonPositive: 'Permitir todo el tiempo',
-            buttonNegative: 'Solo con la app abierta',
-          }
-        );
+        const bgResult = await PermissionsAndroid.request(bgPermission, {
+          title: 'Ubicación Todo el Tiempo',
+          message:
+            'Selecciona "Permitir todo el tiempo" para que el radar te avise automáticamente incluso con la app cerrada y la pantalla apagada.',
+          buttonPositive: 'Permitir todo el tiempo',
+          buttonNegative: 'Solo con la app abierta',
+        });
         backgroundGranted =
           (bgResult as string) === PermissionsAndroid.RESULTS?.GRANTED ||
           (bgResult as string) === 'granted';
@@ -154,7 +159,10 @@ export class SupermarketRadarService {
    */
   static async setRadarEnabled(enabled: boolean): Promise<void> {
     try {
-      await AsyncStorage.setItem(STORAGE_RADAR_ENABLED_KEY, enabled ? 'true' : 'false');
+      await AsyncStorage.setItem(
+        STORAGE_RADAR_ENABLED_KEY,
+        enabled ? 'true' : 'false',
+      );
       if (!enabled) {
         this.stopTracking();
       }
@@ -169,7 +177,9 @@ export class SupermarketRadarService {
    */
   static async isCooldownActive(): Promise<boolean> {
     try {
-      const lastAlertTs = await AsyncStorage.getItem(STORAGE_LAST_RADAR_ALERT_KEY);
+      const lastAlertTs = await AsyncStorage.getItem(
+        STORAGE_LAST_RADAR_ALERT_KEY,
+      );
       if (!lastAlertTs) return false;
 
       const elapsed = Date.now() - parseInt(lastAlertTs, 10);
@@ -184,7 +194,10 @@ export class SupermarketRadarService {
    */
   static async recordAlertTimestamp(): Promise<void> {
     try {
-      await AsyncStorage.setItem(STORAGE_LAST_RADAR_ALERT_KEY, Date.now().toString());
+      await AsyncStorage.setItem(
+        STORAGE_LAST_RADAR_ALERT_KEY,
+        Date.now().toString(),
+      );
     } catch {
       // Ignorar
     }
@@ -264,7 +277,10 @@ export class SupermarketRadarService {
 
     this.isRunning = true;
     try {
-      geo.setRNConfiguration?.({ skipPermissionRequests: true, authorizationLevel: 'always' });
+      geo.setRNConfiguration?.({
+        skipPermissionRequests: true,
+        authorizationLevel: 'always',
+      });
       this.watchId = geo.watchPosition(
         async (position: any) => {
           const coords: Coordinates = {
@@ -272,7 +288,11 @@ export class SupermarketRadarService {
             longitude: position.coords.longitude,
           };
           // Se lee el estado más reciente (la lista puede haber cambiado desde que arrancó el watcher)
-          await this.evaluateLocation(coords, this.cachedPendingCount, this.cachedDispatch ?? dispatch);
+          await this.evaluateLocation(
+            coords,
+            this.cachedPendingCount,
+            this.cachedDispatch ?? dispatch,
+          );
         },
         () => {
           // Error transitorio de GPS (sin señal, ajustes): se mantiene el watcher
@@ -282,7 +302,7 @@ export class SupermarketRadarService {
           distanceFilter: 100, // solo tras 100 m de desplazamiento real
           interval: 120000,
           fastestInterval: 60000,
-        }
+        },
       );
     } catch {
       this.isRunning = false;
@@ -292,7 +312,8 @@ export class SupermarketRadarService {
 
     // 6. Servicio en primer plano (notificación persistente) para seguir recibiendo ubicación en segundo plano
     if (!this.foregroundServiceStarted) {
-      this.foregroundServiceStarted = await RadarNotifications.startForegroundService();
+      this.foregroundServiceStarted =
+        await RadarNotifications.startForegroundService();
     }
   }
 
@@ -338,7 +359,7 @@ export class SupermarketRadarService {
     coords: Coordinates,
     pendingCount: number,
     dispatch: any,
-    options: { bypassCooldown?: boolean } = {}
+    options: { bypassCooldown?: boolean } = {},
   ): Promise<RadarEvaluationResult> {
     // 1. Condición de disparo: Solo si hay productos pendientes en la lista de la compra
     if (pendingCount <= 0) {
@@ -349,7 +370,10 @@ export class SupermarketRadarService {
     }
 
     // 2. Detección de supermercados a < 150 metros
-    const nearby = await SupermarketPoiService.findNearbySupermarket(coords, 150);
+    const nearby = await SupermarketPoiService.findNearbySupermarket(
+      coords,
+      150,
+    );
     if (!nearby) {
       return {
         triggered: false,
@@ -366,7 +390,8 @@ export class SupermarketRadarService {
           triggered: false,
           supermarketName: nearby.supermarket.name,
           distanceMeters: nearby.distanceMeters,
-          reason: 'Alerta abortada silenciosamente: Cooldown anti-spam de 1 hora activo.',
+          reason:
+            'Alerta abortada silenciosamente: Cooldown anti-spam de 1 hora activo.',
         };
       }
     }
@@ -393,7 +418,7 @@ export class SupermarketRadarService {
             },
           },
         ],
-        { badge: 'Radar Kitchy' }
+        { badge: 'Radar Kitchy' },
       );
     } else {
       await RadarNotifications.notifyNearSupermarket(title, body);
@@ -412,12 +437,12 @@ export class SupermarketRadarService {
   static async simulateSupermarketProximity(
     dispatch: any,
     pendingCount: number = 3,
-    options: { forceTrigger?: boolean } = {}
+    options: { forceTrigger?: boolean } = {},
   ): Promise<{ triggered: boolean; supermarket: string; message: string }> {
     // Coordenadas a 35 metros de Mercadona Gran Vía Parque
     const simulatedCoords: Coordinates = {
       latitude: 37.8823,
-      longitude: -4.7930,
+      longitude: -4.793,
     };
 
     if (options.forceTrigger) {
@@ -428,7 +453,7 @@ export class SupermarketRadarService {
       simulatedCoords,
       pendingCount,
       dispatch,
-      { bypassCooldown: options.forceTrigger }
+      { bypassCooldown: options.forceTrigger },
     );
 
     if (result.triggered) {
@@ -444,6 +469,122 @@ export class SupermarketRadarService {
         message: `Radar silencioso: ${result.reason}`,
       };
     }
+  }
+
+  /**
+   * «Comprobar ahora»: lee la ubicación REAL una sola vez y aplica las reglas del radar sin esperar a moverte 100 m ni
+   * al cooldown. Devuelve un texto que explica el resultado (qué súper hay cerca, a cuántos metros, si el mapa en
+   * línea respondió), para poder probar el radar en casa y entender por qué no avisa.
+   */
+  static async checkNow(
+    dispatch: any,
+    pendingCount: number,
+  ): Promise<{
+    title: string;
+    message: string;
+    coords?: Coordinates;
+    canSaveSpot: boolean;
+    canFireTest: boolean;
+  }> {
+    if (!(await this.hasFineLocation())) {
+      return {
+        title: 'Falta el permiso de ubicación',
+        message:
+          'Concede la ubicación a Kitchy en Ajustes para poder comprobar el radar.',
+        canSaveSpot: false,
+        canFireTest: false,
+      };
+    }
+    const geo = this.getGeolocation();
+    if (!geo || typeof geo.getCurrentPosition !== 'function') {
+      return {
+        title: 'Ubicación no disponible',
+        message: 'Este dispositivo no ofrece el módulo de ubicación.',
+        canSaveSpot: false,
+        canFireTest: false,
+      };
+    }
+
+    const position: any = await new Promise(resolve => {
+      geo.getCurrentPosition(
+        (p: any) => resolve(p),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      );
+    });
+    if (!position) {
+      return {
+        title: 'Sin señal de ubicación',
+        message:
+          'No se pudo obtener tu posición. Comprueba que la ubicación del dispositivo está activada.',
+        canSaveSpot: false,
+        canFireTest: false,
+      };
+    }
+
+    const coords: Coordinates = {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    };
+    const accuracy = Math.round(position.coords.accuracy ?? 0);
+    const precision = accuracy > 0 ? ` (precisión ±${accuracy} m)` : '';
+
+    const diag = await SupermarketPoiService.diagnose(coords);
+    const mapNote = diag.onlineOk
+      ? ''
+      : '\nEl mapa en línea no respondió; se usaron solo los supermercados guardados en el móvil.';
+
+    if (diag.nearest && (diag.nearest.distanceMeters ?? 9999) <= 150) {
+      if (pendingCount <= 0) {
+        return {
+          title: 'Supermercado detectado',
+          message: `${diag.nearest.name} está a ${diag.nearest.distanceMeters} m${precision}, pero tu lista de la compra no tiene productos pendientes, así que el radar no avisaría.`,
+          coords,
+          canSaveSpot: false,
+          canFireTest: false,
+        };
+      }
+      return {
+        title: 'Radar: súper detectado',
+        message: `${diag.nearest.name} a ${diag.nearest.distanceMeters} m${precision}, con ${pendingCount} productos pendientes: el radar avisaría ahora mismo.`,
+        coords,
+        canSaveSpot: false,
+        canFireTest: true,
+      };
+    }
+
+    if (diag.nearest) {
+      return {
+        title: 'Ningún súper a menos de 150 m',
+        message: `El más cercano es ${diag.nearest.name}, a ${diag.nearest.distanceMeters} m${precision}.${mapNote}`,
+        coords,
+        canSaveSpot: true,
+        canFireTest: false,
+      };
+    }
+    return {
+      title: 'No se encontró ningún súper',
+      message: `No hay supermercados conocidos en 500 m${precision}.${mapNote}`,
+      coords,
+      canSaveSpot: true,
+      canFireTest: false,
+    };
+  }
+
+  /**
+   * Lanza el aviso REAL del radar tras unos segundos (saltando el cooldown). El retraso permite poner la app en
+   * segundo plano para ver la notificación del sistema, que es lo que ocurre al pasar por un súper con la app cerrada.
+   */
+  static async fireTestAlert(
+    coords: Coordinates,
+    pendingCount: number,
+    dispatch: any,
+    delayMs: number = 10000,
+  ): Promise<void> {
+    await new Promise<void>(resolve => setTimeout(resolve, delayMs));
+    await this.evaluateLocation(coords, pendingCount, dispatch, {
+      bypassCooldown: true,
+    });
   }
 
   /**
