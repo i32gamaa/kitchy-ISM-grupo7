@@ -88,12 +88,11 @@ export const ProfileScreen: React.FC = () => {
         buttons.push({
           text: 'Guardar este punto como súper',
           onPress: async () => {
-            await SupermarketPoiService.addCustomSupermarket(
-              coords,
-              'Mi supermercado',
-            );
+            const name = spotName.trim() || 'Mi supermercado';
+            await SupermarketPoiService.addCustomSupermarket(coords, name);
+            setSpotName('');
             KitchyAlert.show(
-              'Súper guardado',
+              `«${name}» guardado`,
               'El radar avisará cuando estés a menos de 150 m de este punto.',
             );
           },
@@ -108,6 +107,8 @@ export const ProfileScreen: React.FC = () => {
   };
 
   const [isSimulating, setIsSimulating] = useState(false);
+  // Nombre con el que se guarda el súper propio (varios posibles: «El Jamón», «Mercadona de clase»…)
+  const [spotName, setSpotName] = useState('');
 
   /** Demo sin moverse: dispara el flujo de aviso como si pasaras junto a un súper abierto con productos pendientes. */
   const handleSimulateGeofence = async () => {
@@ -141,12 +142,11 @@ export const ProfileScreen: React.FC = () => {
         KitchyAlert.show(result.title, result.message);
         return;
       }
-      await SupermarketPoiService.addCustomSupermarket(
-        result.coords,
-        'Mi supermercado',
-      );
+      const name = spotName.trim() || 'Mi supermercado';
+      await SupermarketPoiService.addCustomSupermarket(result.coords, name);
+      setSpotName('');
       KitchyAlert.show(
-        'Súper guardado aquí',
+        `«${name}» guardado aquí`,
         'Tu ubicación actual cuenta ya como supermercado. Pulsa «Comprobar radar ahora» y después «Probar aviso en 10 s».',
       );
     } finally {
@@ -472,6 +472,19 @@ export const ProfileScreen: React.FC = () => {
                 : 'Comprobar radar ahora con mi ubicación'}
             </Text>
           </TouchableOpacity>
+        )}
+
+        {isRadarEnabled && (
+          <TextInput
+            style={styles.radarNameInput}
+            value={spotName}
+            onChangeText={setSpotName}
+            placeholder="Nombre del súper (p. ej. El Jamón)"
+            placeholderTextColor="#6B7280"
+            maxLength={40}
+            returnKeyType="done"
+            testID="input-radar-spot-name"
+          />
         )}
 
         {isRadarEnabled && (
@@ -895,6 +908,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0, 230, 118, 0.35)',
     backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    paddingHorizontal: 14,
+  },
+  radarNameInput: {
+    minHeight: 48,
+    marginTop: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: '#1C1C1E',
+    color: '#FFFFFF',
+    fontSize: 14,
     paddingHorizontal: 14,
   },
   radarCheckText: {

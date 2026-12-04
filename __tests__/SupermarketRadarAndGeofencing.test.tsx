@@ -293,7 +293,7 @@ describe('âš¡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo âš
           </Provider>
         );
       });
-      const ids = ['btn-radar-check-now', 'btn-radar-use-here', 'btn-radar-simulate'];
+      const ids = ['btn-radar-check-now', 'btn-radar-use-here', 'btn-radar-simulate', 'input-radar-spot-name'];
       ids.forEach(id =>
         expect(renderer.root.findAllByProps({ testID: id }).length).toBeGreaterThan(0),
       );
