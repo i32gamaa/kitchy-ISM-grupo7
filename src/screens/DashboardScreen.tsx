@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet, Linking } from 'react-native';
 import { Colors } from '../theme';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setActiveHouse } from '../store/authSlice';
@@ -47,6 +47,7 @@ export const DashboardScreen: React.FC = () => {
   const {
     expiringNotificationItems,
     compactChatNotifications,
+    locationNeedsAttention,
     totalNotificationsCount,
   } = useDashboardNotifications();
 
@@ -269,6 +270,9 @@ export const DashboardScreen: React.FC = () => {
         onConfirm={handleConfirmExpiration}
         onSetDate={handleGoToSetExpiration}
         onGoToChat={handleGoToChat}
+        onMarkChatRead={houseId => dispatch(markHouseAsRead(houseId))}
+        locationNeedsAttention={locationNeedsAttention}
+        onOpenLocationSettings={() => Linking.openSettings().catch(() => {})}
       />
     </View>
   );

@@ -175,6 +175,25 @@ export const houseSocialSlice = createSlice({
         state.messages.push({ ...confirmedMessage, status: 'sent' });
       }
     },
+    /** Sustituye el historial de UN hogar sin tocar los de los demás (conserva los mensajes propios aún "enviando"). */
+    mergeHouseMessages: (
+      state,
+      action: PayloadAction<{ houseId: string; messages: HouseMessage[] }>,
+    ) => {
+      const { houseId, messages } = action.payload;
+      const pending = state.messages.filter(
+        m =>
+          m.houseId === houseId &&
+          m.status === 'sending' &&
+          !messages.some(s => s.id === m.id),
+      );
+      const others = state.messages.filter(m => m.houseId !== houseId);
+      state.messages = [
+        ...others,
+        ...messages.map(m => ({ ...m, status: 'sent' as const })),
+        ...pending,
+      ];
+    },
     receiveIncomingMessage: (state, action: PayloadAction<HouseMessage>) => {
       const incoming = action.payload;
       // Ya presente (mismo id): nada que hacer
@@ -239,6 +258,7 @@ export const {
   addMessageOptimistic,
   confirmMessageSent,
   receiveIncomingMessage,
+  mergeHouseMessages,
   setMembers,
   updateOnlinePresence,
   setMemberPresence,

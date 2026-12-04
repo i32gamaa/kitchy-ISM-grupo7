@@ -26,6 +26,10 @@ export const NotificationsModal: React.FC<{
   onConfirm: (item: InventoryItem) => void;
   onSetDate: (item: InventoryItem) => void;
   onGoToChat: (houseId: string) => void;
+  /** Descarta los avisos de un hogar sin abrir el chat. */
+  onMarkChatRead?: (houseId: string) => void;
+  locationNeedsAttention?: boolean;
+  onOpenLocationSettings?: () => void;
 }> = ({
   visible,
   onClose,
@@ -35,6 +39,9 @@ export const NotificationsModal: React.FC<{
   onConfirm,
   onSetDate,
   onGoToChat,
+  onMarkChatRead,
+  locationNeedsAttention = false,
+  onOpenLocationSettings,
 }) => {
   return (
     <Modal
@@ -59,7 +66,7 @@ export const NotificationsModal: React.FC<{
               <View>
                 <Text style={styles.notifModalTitle}>Notificaciones</Text>
                 <Text style={styles.notifModalSubtitle}>
-                  Avisos de despensa y mensajes de hogar
+                  Caducidades, mensajes de hogar y avisos del radar
                 </Text>
               </View>
             </View>
@@ -101,6 +108,35 @@ export const NotificationsModal: React.FC<{
               </View>
             ) : (
               <>
+                {/* SECCIÓN 0: AVISOS DEL SISTEMA (ubicación del radar) */}
+                {locationNeedsAttention && (
+                  <View style={styles.notifSection}>
+                    <View style={styles.notifChatCard} testID="notif-location-card">
+                      <View style={styles.notifChatHouseInfo}>
+                        <VectorIcon name="location" size={15} color={Colors.urgencyAmber} />
+                        <Text style={styles.notifChatHouseName}>
+                          Ubicación desactivada
+                        </Text>
+                      </View>
+                      <Text style={styles.notifChatSnippet}>
+                        El Radar de Supermercados está activado pero Kitchy no
+                        tiene permiso de ubicación, así que no podrá avisarte al
+                        pasar cerca de un súper.
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.notifChatActionBtn}
+                        onPress={() => onOpenLocationSettings?.()}
+                        activeOpacity={0.8}
+                        testID="btn-notif-location-settings"
+                      >
+                        <Text style={styles.notifChatActionBtnText}>
+                          Abrir ajustes de ubicación
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
                 {/* SECCIÓN 1: AVISOS DE CADUCIDAD */}
                 {expiringNotificationItems.length > 0 && (
                   <View style={styles.notifSection}>
@@ -242,10 +278,6 @@ export const NotificationsModal: React.FC<{
                         </Text>
                       </View>
                     </View>
-                    <Text style={styles.notifSectionHint}>
-                      Notificaciones compactas agrupadas para no saturar tu
-                      bandeja.
-                    </Text>
 
                     {compactChatNotifications.map(chatNotif => (
                       <View
@@ -293,6 +325,18 @@ export const NotificationsModal: React.FC<{
                             Ver conversación
                           </Text>
                         </TouchableOpacity>
+                        {onMarkChatRead && (
+                          <TouchableOpacity
+                            style={styles.notifChatDismissBtn}
+                            onPress={() => onMarkChatRead(chatNotif.houseId)}
+                            activeOpacity={0.8}
+                            testID={`btn-notif-chat-read-${chatNotif.houseId}`}
+                          >
+                            <Text style={styles.notifChatDismissText}>
+                              Marcar como leído
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     ))}
                   </View>
@@ -307,6 +351,20 @@ export const NotificationsModal: React.FC<{
 };
 
 const styles = StyleSheet.create({
+  notifChatDismissBtn: {
+    minHeight: 44,
+    marginTop: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#2A2A30',
+  },
+  notifChatDismissText: {
+    fontFamily: Typography.body,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#D1D5DB',
+  },
   notificationsModalContent: {
     width: '100%',
     maxHeight: '82%',
@@ -606,6 +664,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    minHeight: 44,
     paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,

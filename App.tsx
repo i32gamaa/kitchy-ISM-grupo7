@@ -18,6 +18,7 @@ import { store, useAppDispatch, useAppSelector } from './src/store';
 import { setInventory } from './src/store/inventorySlice';
 import { setCurrentTab, setPendingNfcRedirect, setRadarEnabled } from './src/store/hardwareSlice';
 import { SupermarketRadarService } from './src/services/supermarketRadarService';
+import { ChatNotificationSync } from './src/services/chatNotificationSync';
 import { RadarNotifications } from './src/services/radarNotifications';
 import { RootTab } from './src/types';
 import { Colors } from './src/theme';
@@ -153,6 +154,13 @@ const MainNavigator: React.FC = () => {
       dispatch,
     });
   }, [isAuthenticated, isRadarEnabled, shoppingItems, activeHouseId, dispatch]);
+
+  // Mensajes de todos los hogares al día para la campanita (SignalR del hogar activo + sondeo del resto)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    ChatNotificationSync.start();
+    return () => ChatNotificationSync.stop();
+  }, [isAuthenticated]);
 
   // Al tocar la notificación del radar se abre la lista de la compra
   useEffect(() => RadarNotifications.subscribeToPress(() => dispatch(setCurrentTab('list'))), [dispatch]);

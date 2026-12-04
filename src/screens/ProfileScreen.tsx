@@ -127,6 +127,25 @@ export const ProfileScreen: React.FC = () => {
     refreshSpots();
   }, []);
 
+  /** Borra un súper propio tras confirmar (evita perderlo con un toque sin querer). */
+  const handleDeleteSpot = (spot: SupermarketPOI) => {
+    KitchyAlert.show(
+      `¿Eliminar «${spot.name}»?`,
+      'El radar dejará de avisarte en ese punto.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            await SupermarketPoiService.removeCustomSupermarket(spot.id);
+            refreshSpots();
+          },
+        },
+      ],
+    );
+  };
+
   /** Ficha de un súper propio: probar el aviso del radar allí mismo o borrarlo. */
   const handleOpenSpot = (spot: SupermarketPOI) => {
     KitchyAlert.show(
@@ -564,18 +583,28 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.mySpotsTitle}>MIS SUPERMERCADOS</Text>
             <View style={styles.mySpotsRow}>
               {customSpots.map(spot => (
-                <TouchableOpacity
-                  key={spot.id}
-                  style={styles.mySpotChip}
-                  onPress={() => handleOpenSpot(spot)}
-                  activeOpacity={0.8}
-                  testID={`custom-spot-${spot.id}`}
-                >
-                  <VectorIcon name="location" size={14} color={Colors.primaryGreen} />
-                  <Text style={styles.mySpotText} numberOfLines={1}>
-                    {spot.name}
-                  </Text>
-                </TouchableOpacity>
+                <View key={spot.id} style={styles.mySpotChip}>
+                  <TouchableOpacity
+                    style={styles.mySpotMain}
+                    onPress={() => handleOpenSpot(spot)}
+                    activeOpacity={0.8}
+                    testID={`custom-spot-${spot.id}`}
+                  >
+                    <VectorIcon name="location" size={14} color={Colors.primaryGreen} />
+                    <Text style={styles.mySpotText} numberOfLines={1}>
+                      {spot.name}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.mySpotDelete}
+                    onPress={() => handleDeleteSpot(spot)}
+                    activeOpacity={0.7}
+                    accessibilityLabel={`Eliminar ${spot.name}`}
+                    testID={`custom-spot-delete-${spot.id}`}
+                  >
+                    <Text style={styles.mySpotDeleteText}>✕</Text>
+                  </TouchableOpacity>
+                </View>
               ))}
             </View>
           </View>
@@ -1010,13 +1039,29 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  mySpotChip: {
+  mySpotMain: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minHeight: 44,
+    flexShrink: 1,
+    paddingLeft: 14,
+  },
+  mySpotDelete: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mySpotDeleteText: {
+    color: '#9CA3AF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  mySpotChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     maxWidth: '100%',
-    paddingHorizontal: 14,
     borderRadius: 22,
     backgroundColor: '#1C1C1E',
     borderWidth: 1,

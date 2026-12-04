@@ -332,6 +332,9 @@ describe('âš¡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo âš
         (n: any) => n.props.testID === `custom-spot-${poi.id}` && typeof n.props.onPress === 'function',
       )[0];
       expect(chip).toBeDefined();
+      expect(
+        renderer.root.findAll((n: any) => n.props.testID === `custom-spot-delete-${poi.id}`).length,
+      ).toBeGreaterThan(0);
       await ReactTestRenderer.act(async () => {
         renderer.unmount();
       });

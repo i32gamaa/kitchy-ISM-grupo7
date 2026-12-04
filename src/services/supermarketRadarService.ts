@@ -54,6 +54,14 @@ export class SupermarketRadarService {
     }
   }
 
+  /**
+   * ¿El radar está activado pero Android no le deja ver la ubicación? Alimenta el aviso de la campanita del Inicio,
+   * porque en ese estado el radar parece encendido pero nunca avisaría.
+   */
+  static async needsLocationAttention(): Promise<boolean> {
+    return (await this.isRadarEnabled()) && !(await this.hasFineLocation());
+  }
+
   /** ¿Ya hay permiso de ubicación precisa concedido? (sin mostrar diálogo) */
   private static async hasFineLocation(): Promise<boolean> {
     if (Platform.OS !== 'android') return true;
