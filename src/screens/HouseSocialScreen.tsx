@@ -291,7 +291,11 @@ export const HouseSocialScreen: React.FC = () => {
       </Animated.View>
 
       {isMediaMenuOpen && (
-        <MediaMenu onCamera={captureWithCamera} onGallery={pickFromGallery} />
+        <MediaMenu
+          onCamera={captureWithCamera}
+          onGallery={pickFromGallery}
+          keyboardHeight={keyboardOpenHeight}
+        />
       )}
 
       {selectedMediaViewer && (

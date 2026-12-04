@@ -7,9 +7,14 @@ import { VectorIcon } from '../../components/VectorIcon';
 export const MediaMenu: React.FC<{
   onCamera: () => void;
   onGallery: () => void;
-}> = ({ onCamera, onGallery }) => {
+  /** Alto del teclado abierto: el menú sube con la barra de escritura en vez de quedar tapado por el teclado. */
+  keyboardHeight?: number;
+}> = ({ onCamera, onGallery, keyboardHeight = 0 }) => {
   return (
-    <View style={styles.mediaMenuOverlay}>
+    <View
+      style={[styles.mediaMenuOverlay, { bottom: 68 + keyboardHeight }]}
+      testID="chat-media-menu"
+    >
       <TouchableOpacity
         style={styles.mediaMenuItem}
         onPress={onCamera}
