@@ -166,12 +166,37 @@ export const HouseSocialScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inputText, isKeyboardOpen, replyingTo?.id, hideMembersStrip]);
 
-  const handleStartReply = (msg: HouseMessage) => {
+  const handleStartReply = React.useCallback((msg: HouseMessage) => {
     HapticFeedback.impactAsync();
     setReplyingTo(msg);
     // Como en WhatsApp: tras elegir el mensaje, el cursor pasa al campo para escribir la respuesta
     setTimeout(() => inputRef.current?.focus(), 50);
-  };
+  }, []);
+
+  // Callbacks estables para que las burbujas memoizadas no se redibujen en cada tecla
+  const handleOpenRecipe = React.useCallback(
+    (recipe: any) => {
+      HapticFeedback.impactAsync();
+      dispatch(setActiveRecipe(recipe));
+      dispatch(openRecipeDetail(recipe));
+      dispatch(setCurrentTab('cook'));
+    },
+    [dispatch],
+  );
+  const renderChatItem = React.useCallback(
+    ({ item }: { item: HouseMessage }) => (
+      <ChatMessageItem
+        item={item}
+        userId={auth.userId}
+        members={socialState.members}
+        onReply={handleStartReply}
+        onOpenMedia={setSelectedMediaViewer}
+        onSelectMember={setSelectedMemberProfile}
+        onOpenRecipe={handleOpenRecipe}
+      />
+    ),
+    [auth.userId, socialState.members, handleStartReply, handleOpenRecipe],
+  );
 
   const handleSendTextMessage = async () => {
     const text = inputText.trim();
@@ -256,22 +281,11 @@ export const HouseSocialScreen: React.FC = () => {
           scrollEventThrottle={64}
           data={visibleMessages}
           keyExtractor={item => item.id}
-          renderItem={({ item }) => (
-            <ChatMessageItem
-              item={item}
-              userId={auth.userId}
-              members={socialState.members}
-              onReply={handleStartReply}
-              onOpenMedia={setSelectedMediaViewer}
-              onSelectMember={setSelectedMemberProfile}
-              onOpenRecipe={recipe => {
-                HapticFeedback.impactAsync();
-                dispatch(setActiveRecipe(recipe));
-                dispatch(openRecipeDetail(recipe));
-                dispatch(setCurrentTab('cook'));
-              }}
-            />
-          )}
+          renderItem={renderChatItem}
+          initialNumToRender={12}
+          maxToRenderPerBatch={8}
+          windowSize={9}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={styles.chatListContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

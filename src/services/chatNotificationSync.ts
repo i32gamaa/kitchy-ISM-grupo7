@@ -105,6 +105,15 @@ export class ChatNotificationSync {
           const messages = ((await res.json()) as any[]).map(
             normalizeServerMessage,
           );
+          // Sin cambios desde el último sondeo: no se toca el store (evita redibujar chat y campanita cada 20 s)
+          const known = store
+            .getState()
+            .houseSocial.messages.filter(m => m.houseId === house.id);
+          const unchanged =
+            known.length === messages.length &&
+            messages.every((m, i) => known[i]?.id === m.id) &&
+            !!store.getState().houseSocial.lastReadTimestamps[house.id];
+          if (unchanged) continue;
           // Primera vez que se ve este hogar con este usuario: solo cuenta lo reciente, no todo el historial
           if (!store.getState().houseSocial.lastReadTimestamps[house.id]) {
             store.dispatch(

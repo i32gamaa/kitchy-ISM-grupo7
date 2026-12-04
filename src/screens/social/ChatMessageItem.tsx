@@ -44,7 +44,7 @@ export const isAutoMediaCaption = (m: HouseMessage): boolean =>
   AUTO_CAPTIONS.includes((m.content || '').trim());
 
 /** Burbuja de mensaje del chat (texto, foto, vídeo, cita, receta compartida) o tarjeta de actividad del sistema. */
-export const ChatMessageItem: React.FC<{
+const ChatMessageItemBase: React.FC<{
   item: HouseMessage;
   userId: string;
   members: HouseMember[];
@@ -285,6 +285,9 @@ export const ChatMessageItem: React.FC<{
     </SwipeToReply>
   );
 };
+
+/** Memoizada: al escribir en el campo del chat no se vuelven a dibujar todas las burbujas. */
+export const ChatMessageItem = React.memo(ChatMessageItemBase);
 
 const styles = StyleSheet.create({
   messageRow: {
