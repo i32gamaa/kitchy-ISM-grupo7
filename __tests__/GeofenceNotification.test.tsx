@@ -135,7 +135,7 @@ describe('GeofenceNotification (Directiva de Geolocalización Inteligente)', () 
       const textContents = textNodes.map((n: any) => n.props.children);
 
       expect(textContents.some((t: any) => typeof t === 'string' && t.includes('COMPRA URGENTE ACTIVA'))).toBe(true);
-      expect(textContents.some((t: any) => typeof t === 'string' && t.includes('Simular paso por supermercado'))).toBe(true);
+      expect(textContents.some((t: any) => typeof t === 'string' && t.includes('Simular paso por supermercado'))).toBe(false); // la simulación vive en Ajustes (Perfil), no en la lista
 
       await ReactTestRenderer.act(() => {
         renderer.unmount();

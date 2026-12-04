@@ -196,6 +196,13 @@ describe('Radar con ubicación real (Geolocation + Notifee)', () => {
       expect(r.message).toContain('mapa en línea no respondió');
     });
 
+    test('con un súper detectado también permite guardar el punto como súper propio', async () => {
+      giveLocation(NEAR_SUPERMARKET);
+      const r = await SupermarketRadarService.checkNow(jest.fn(), 3);
+      expect(r.canFireTest).toBe(true);
+      expect(r.canSaveSpot).toBe(true);
+    });
+
     test('sin señal de ubicación: lo explica', async () => {
       (Geolocation as any).getCurrentPosition.mockImplementation(
         (_ok: any, err: any) => err({}),

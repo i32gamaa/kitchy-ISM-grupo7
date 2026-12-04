@@ -282,6 +282,27 @@ describe('⚡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo �
       });
     });
 
+    test('con el radar activo, Perfil ofrece usar mi ubicación como súper y simular el paso', async () => {
+      const { setRadarEnabled } = require('../src/store/hardwareSlice');
+      store.dispatch(setRadarEnabled(true));
+      let renderer: any;
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(
+          <Provider store={store}>
+            <ProfileScreen />
+          </Provider>
+        );
+      });
+      const ids = ['btn-radar-check-now', 'btn-radar-use-here', 'btn-radar-simulate'];
+      ids.forEach(id =>
+        expect(renderer.root.findAllByProps({ testID: id }).length).toBeGreaterThan(0),
+      );
+      await ReactTestRenderer.act(() => {
+        renderer.unmount();
+      });
+      store.dispatch(setRadarEnabled(false));
+    });
+
     test('ProfileScreen integra el Switch del Radar en SENSORES Y GEOFENCING', async () => {
       let renderer: any;
       await ReactTestRenderer.act(async () => {

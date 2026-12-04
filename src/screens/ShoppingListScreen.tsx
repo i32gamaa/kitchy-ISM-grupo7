@@ -19,7 +19,6 @@ import { determineCategory } from '../utils/inventoryGrouping';
 import { HapticFeedback } from '../services/haptics';
 import { keyboardScrollProps } from '../components/KeyboardSafeView';
 import { VectorIcon } from '../components/VectorIcon';
-import { GeofenceShoppingService } from '../services/geofenceShoppingService';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 import { ApiService } from '../services/api';
@@ -53,7 +52,6 @@ export const ShoppingListScreen: React.FC = () => {
   const isRadarEnabled = useAppSelector(state => state.hardware.isRadarEnabled);
   const [isDeactivationModalVisible, setIsDeactivationModalVisible] =
     useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
 
   // Recarga la lista compartida del hogar (refleja lo que han añadido o marcado otros miembros)
   useEffect(() => {
@@ -166,23 +164,6 @@ export const ShoppingListScreen: React.FC = () => {
     await SupermarketRadarService.setRadarEnabled(false);
   };
 
-  const handleSimulateGeofence = async () => {
-    HapticFeedback.selectionAsync();
-    setIsSimulating(true);
-    try {
-      const res = await GeofenceShoppingService.simulateNearOpenSupermarket(
-        dispatch,
-        activeItems.length,
-        { forceTrigger: true },
-      );
-      if (!res.triggered) {
-        KitchyAlert.show('Simulación de Geocerca', res.message);
-      }
-    } finally {
-      setIsSimulating(false);
-    }
-  };
-
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -216,62 +197,30 @@ export const ShoppingListScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Control Switch Elegante: Radar de Supermercados con Glassmorphism */}
-      <View
-        style={[styles.radarCard, isRadarEnabled && styles.radarCardActive]}
-      >
-        <View style={styles.radarTopRow}>
-          <View style={styles.radarLeftCol}>
-            <View
+      {/* Controles de ubicación compactos: radar y compra urgente en una sola fila para dejar sitio a la lista */}
+      <View style={styles.controlsRow}>
+        <View
+          style={[styles.controlChip, isRadarEnabled && styles.controlChipRadarOn]}
+        >
+          <VectorIcon
+            name="radar"
+            size={18}
+            color={isRadarEnabled ? '#10B981' : '#6B7280'}
+          />
+          <View style={styles.controlTextCol}>
+            <Text
               style={[
-                styles.radarIconBubble,
-                isRadarEnabled && styles.radarIconBubbleActive,
+                styles.controlTitle,
+                isRadarEnabled && styles.controlTitleOn,
               ]}
+              numberOfLines={1}
             >
-              <VectorIcon
-                name="radar"
-                size={20}
-                color={isRadarEnabled ? '#10B981' : '#6B7280'}
-              />
-            </View>
-            <View style={styles.radarTextCol}>
-              <View style={styles.radarTitleRow}>
-                <Text
-                  style={[
-                    styles.radarTitle,
-                    isRadarEnabled && styles.radarTitleActive,
-                  ]}
-                >
-                  Radar de Supermercados
-                </Text>
-                <View
-                  style={[
-                    styles.radarBadge,
-                    isRadarEnabled
-                      ? styles.radarBadgeActive
-                      : styles.radarBadgeInactive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.radarBadgeText,
-                      isRadarEnabled
-                        ? styles.radarBadgeTextActive
-                        : styles.radarBadgeTextInactive,
-                    ]}
-                  >
-                    {isRadarEnabled ? '< 150m • Cooldown 1h' : 'Inactivo'}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.radarSubtitle}>
-                {isRadarEnabled
-                  ? 'Avisos en segundo plano al pasar cerca con productos pendientes'
-                  : 'Radar desactivado • Cero consumo de batería'}
-              </Text>
-            </View>
+              Radar de Supermercados
+            </Text>
+            <Text style={styles.controlSub} numberOfLines={1}>
+              {isRadarEnabled ? '< 150 m • Cooldown 1 h' : 'Inactivo'}
+            </Text>
           </View>
-
           <Switch
             value={isRadarEnabled}
             onValueChange={handleToggleRadar}
@@ -280,57 +229,32 @@ export const ShoppingListScreen: React.FC = () => {
             testID="switch-radar-shopping"
           />
         </View>
-      </View>
 
-      {/* Banner Glassmorphism: Modo Compra Urgente y Geocercas */}
-      <View style={[styles.urgencyCard, isUrgent && styles.urgencyCardActive]}>
-        <View style={styles.urgencyTopRow}>
-          <View style={styles.urgencyLeftCol}>
-            <View
-              style={[
-                styles.urgencyIconBubble,
-                isUrgent && styles.urgencyIconBubbleActive,
-              ]}
+        <View
+          style={[styles.controlChip, isUrgent && styles.controlChipUrgentOn]}
+        >
+          <VectorIcon
+            name="location"
+            size={18}
+            color={isUrgent ? '#00E676' : '#6B7280'}
+          />
+          <View style={styles.controlTextCol}>
+            <Text
+              style={[styles.controlTitle, isUrgent && styles.controlTitleUrgent]}
+              numberOfLines={1}
             >
-              <VectorIcon
-                name="location"
-                size={18}
-                color={isUrgent ? '#00E676' : '#6B7280'}
-              />
-            </View>
-            <View style={styles.urgencyTextCol}>
-              <View style={styles.urgencyTitleRow}>
-                <Text
-                  style={[
-                    styles.urgencyTitle,
-                    isUrgent && styles.urgencyTitleActive,
-                  ]}
-                >
-                  {isUrgent ? 'COMPRA URGENTE ACTIVA' : 'Modo Compra Urgente'}
-                </Text>
-                {isUrgent && (
-                  <View style={styles.urgencySourceBadge}>
-                    <Text style={styles.urgencySourceText}>
-                      {urgentModeSource === 'AUTO_LOW_STOCK'
-                        ? 'Stock crítico'
-                        : 'Manual'}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <Text style={styles.urgencySubtitle}>
-                {isUrgent
-                  ? 'GPS activo • Alerta por geocerca si pasas a < 150 m de un súper abierto'
-                  : 'GPS inactivo • Cero consumo de batería'}
-              </Text>
-            </View>
+              {isUrgent ? 'COMPRA URGENTE ACTIVA' : 'Compra urgente'}
+            </Text>
+            <Text style={styles.controlSub} numberOfLines={1}>
+              {isUrgent
+                ? urgentModeSource === 'AUTO_LOW_STOCK'
+                  ? 'Stock crítico • GPS activo'
+                  : 'Manual • GPS activo'
+                : 'GPS inactivo'}
+            </Text>
           </View>
-
           <TouchableOpacity
-            style={[
-              styles.urgencyToggleBtn,
-              isUrgent && styles.urgencyToggleBtnActive,
-            ]}
+            style={[styles.urgencyToggleBtn, isUrgent && styles.urgencyToggleBtnActive]}
             onPress={handleToggleUrgency}
             activeOpacity={0.8}
           >
@@ -344,21 +268,6 @@ export const ShoppingListScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
         </View>
-
-        {/* Botón de Pruebas Demo: Simular paso por supermercado abierto */}
-        <TouchableOpacity
-          style={styles.demoSimulateBtn}
-          onPress={handleSimulateGeofence}
-          activeOpacity={0.7}
-          disabled={isSimulating}
-        >
-          <VectorIcon name="zap" size={14} color="#00E676" />
-          <Text style={styles.demoSimulateText}>
-            {isSimulating
-              ? 'Simulando paso por supermercado...'
-              : 'Simular paso por supermercado abierto'}
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {/* Input para añadir rápido */}
@@ -697,159 +606,55 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontWeight: '700',
   },
-  radarCard: {
+  controlsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginHorizontal: 20,
     marginBottom: 10,
-    padding: 14,
-    borderRadius: 16,
+  },
+  controlChip: {
+    flexGrow: 1,
+    flexBasis: 290,
+    minWidth: 270,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
     backgroundColor: '#1C1C1E',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  radarCardActive: {
+  controlChipRadarOn: {
     backgroundColor: 'rgba(16, 185, 129, 0.06)',
     borderColor: 'rgba(16, 185, 129, 0.35)',
   },
-  radarTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  radarLeftCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  radarIconBubble: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#26262B',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  radarIconBubbleActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-  },
-  radarTextCol: {
-    flex: 1,
-  },
-  radarTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 2,
-  },
-  radarTitle: {
-    fontFamily: Typography.headingSemiBold,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#D1D5DB',
-  },
-  radarTitleActive: {
-    color: '#FFFFFF',
-  },
-  radarBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  radarBadgeActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-  },
-  radarBadgeInactive: {
-    backgroundColor: '#2C2C2E',
-  },
-  radarBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  radarBadgeTextActive: {
-    color: '#10B981',
-  },
-  radarBadgeTextInactive: {
-    color: '#6B7280',
-  },
-  radarSubtitle: {
-    fontSize: 11.5,
-    color: '#9CA3AF',
-    lineHeight: 16,
-  },
-  urgencyCard: {
-    marginHorizontal: 20,
-    marginBottom: 14,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: '#1C1C1E',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  urgencyCardActive: {
+  controlChipUrgentOn: {
     backgroundColor: '#12241A',
     borderColor: 'rgba(0, 230, 118, 0.45)',
   },
-  urgencyTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  urgencyLeftCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  urgencyIconBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#26262B',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  urgencyIconBubbleActive: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
-  },
-  urgencyTextCol: {
+  controlTextCol: {
     flex: 1,
   },
-  urgencyTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  urgencyTitle: {
-    fontFamily: Typography.heading,
-    fontSize: 12,
+  controlTitle: {
+    fontFamily: Typography.headingSemiBold,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#9CA3AF',
-    letterSpacing: 0.5,
+    color: '#D1D5DB',
   },
-  urgencyTitleActive: {
+  controlTitleOn: {
+    color: '#FFFFFF',
+  },
+  controlTitleUrgent: {
     color: Colors.primaryGreen,
   },
-  urgencySourceBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0, 230, 118, 0.18)',
-  },
-  urgencySourceText: {
-    fontFamily: Typography.body,
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.primaryGreen,
-  },
-  urgencySubtitle: {
+  controlSub: {
     fontFamily: Typography.body,
     fontSize: 11,
     color: '#6B7280',
-    marginTop: 2,
+    marginTop: 1,
   },
   urgencyToggleBtn: {
     paddingHorizontal: 12,
@@ -868,24 +673,5 @@ const styles = StyleSheet.create({
   },
   urgencyToggleTextActive: {
     color: '#000000',
-  },
-  demoSimulateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.2)',
-  },
-  demoSimulateText: {
-    fontFamily: Typography.body,
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.primaryGreen,
   },
 });

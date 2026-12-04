@@ -534,13 +534,16 @@ export class SupermarketRadarService {
       ? ''
       : '\nEl mapa en línea no respondió; se usaron solo los supermercados guardados en el móvil.';
 
+    // Se puede marcar este punto como súper salvo que ya lo sea uno propio: así se puede probar el radar en cualquier
+    // sitio (p. ej. en clase) aunque el mapa devuelva otro súper cercano distinto del que se quiere usar.
+    const canSaveHere = !String(diag.nearest?.id ?? '').startsWith('custom-');
     if (diag.nearest && (diag.nearest.distanceMeters ?? 9999) <= 150) {
       if (pendingCount <= 0) {
         return {
           title: 'Supermercado detectado',
           message: `${diag.nearest.name} está a ${diag.nearest.distanceMeters} m${precision}, pero tu lista de la compra no tiene productos pendientes, así que el radar no avisaría.`,
           coords,
-          canSaveSpot: false,
+          canSaveSpot: canSaveHere,
           canFireTest: false,
         };
       }
@@ -548,7 +551,7 @@ export class SupermarketRadarService {
         title: 'Radar: súper detectado',
         message: `${diag.nearest.name} a ${diag.nearest.distanceMeters} m${precision}, con ${pendingCount} productos pendientes: el radar avisaría ahora mismo.`,
         coords,
-        canSaveSpot: false,
+        canSaveSpot: canSaveHere,
         canFireTest: true,
       };
     }

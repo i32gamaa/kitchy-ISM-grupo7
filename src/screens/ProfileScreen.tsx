@@ -26,6 +26,7 @@ import {
 import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
 import { SupermarketPoiService } from '../services/supermarketPoiService';
+import { GeofenceShoppingService } from '../services/geofenceShoppingService';
 import { performLogout } from '../services/sessionService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 
@@ -101,6 +102,53 @@ export const ProfileScreen: React.FC = () => {
       KitchyAlert.show(result.title, result.message, buttons, {
         badge: 'Radar Kitchy',
       });
+    } finally {
+      setIsCheckingRadar(false);
+    }
+  };
+
+  const [isSimulating, setIsSimulating] = useState(false);
+
+  /** Demo sin moverse: dispara el flujo de aviso como si pasaras junto a un súper abierto con productos pendientes. */
+  const handleSimulateGeofence = async () => {
+    setIsSimulating(true);
+    try {
+      const res = await GeofenceShoppingService.simulateNearOpenSupermarket(
+        dispatch,
+        pendingShoppingCount,
+        { forceTrigger: true },
+      );
+      if (!res.triggered) {
+        KitchyAlert.show('Simulación de geocerca', res.message);
+      }
+    } finally {
+      setIsSimulating(false);
+    }
+  };
+
+  /**
+   * Marca la ubicación actual como supermercado propio (distancia 0): permite probar el radar real en cualquier sitio,
+   * p. ej. en clase o si el súper de debajo de casa no aparece en el mapa.
+   */
+  const handleUseHereAsSupermarket = async () => {
+    setIsCheckingRadar(true);
+    try {
+      const result = await SupermarketRadarService.checkNow(
+        dispatch,
+        pendingShoppingCount,
+      );
+      if (!result.coords) {
+        KitchyAlert.show(result.title, result.message);
+        return;
+      }
+      await SupermarketPoiService.addCustomSupermarket(
+        result.coords,
+        'Mi supermercado',
+      );
+      KitchyAlert.show(
+        'Súper guardado aquí',
+        'Tu ubicación actual cuenta ya como supermercado. Pulsa «Comprobar radar ahora» y después «Probar aviso en 10 s».',
+      );
     } finally {
       setIsCheckingRadar(false);
     }
@@ -422,6 +470,38 @@ export const ProfileScreen: React.FC = () => {
               {isCheckingRadar
                 ? 'Comprobando…'
                 : 'Comprobar radar ahora con mi ubicación'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {isRadarEnabled && (
+          <TouchableOpacity
+            style={styles.radarCheckBtn}
+            onPress={handleUseHereAsSupermarket}
+            disabled={isCheckingRadar}
+            activeOpacity={0.8}
+            testID="btn-radar-use-here"
+          >
+            <VectorIcon name="location" size={16} color={Colors.primaryGreen} />
+            <Text style={styles.radarCheckText}>
+              Usar mi ubicación actual como supermercado
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {isRadarEnabled && (
+          <TouchableOpacity
+            style={styles.radarCheckBtn}
+            onPress={handleSimulateGeofence}
+            disabled={isSimulating}
+            activeOpacity={0.8}
+            testID="btn-radar-simulate"
+          >
+            <VectorIcon name="zap" size={16} color={Colors.primaryGreen} />
+            <Text style={styles.radarCheckText}>
+              {isSimulating
+                ? 'Simulando paso por supermercado…'
+                : 'Simular paso por supermercado abierto'}
             </Text>
           </TouchableOpacity>
         )}
