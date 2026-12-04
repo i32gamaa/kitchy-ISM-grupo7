@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -25,7 +25,10 @@ import {
 } from '../components/KeyboardSafeView';
 import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
-import { SupermarketPoiService } from '../services/supermarketPoiService';
+import {
+  SupermarketPoiService,
+  SupermarketPOI,
+} from '../services/supermarketPoiService';
 import { GeofenceShoppingService } from '../services/geofenceShoppingService';
 import { performLogout } from '../services/sessionService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
@@ -88,9 +91,17 @@ export const ProfileScreen: React.FC = () => {
         buttons.push({
           text: 'Guardar este punto como súper',
           onPress: async () => {
-            const name = spotName.trim() || 'Mi supermercado';
+            const name = spotName.trim();
+            if (!name) {
+              KitchyAlert.show(
+                'Ponle un nombre',
+                'Escribe el nombre del súper en el campo «Nombre del súper» y vuelve a pulsar «Comprobar radar ahora».',
+              );
+              return;
+            }
             await SupermarketPoiService.addCustomSupermarket(coords, name);
             setSpotName('');
+            refreshSpots();
             KitchyAlert.show(
               `«${name}» guardado`,
               'El radar avisará cuando estés a menos de 150 m de este punto.',
@@ -109,6 +120,46 @@ export const ProfileScreen: React.FC = () => {
   const [isSimulating, setIsSimulating] = useState(false);
   // Nombre con el que se guarda el súper propio (varios posibles: «El Jamón», «Mercadona de clase»…)
   const [spotName, setSpotName] = useState('');
+  const [customSpots, setCustomSpots] = useState<SupermarketPOI[]>([]);
+  const refreshSpots = async () =>
+    setCustomSpots(await SupermarketPoiService.getCustomSupermarkets());
+  useEffect(() => {
+    refreshSpots();
+  }, []);
+
+  /** Ficha de un súper propio: probar el aviso del radar allí mismo o borrarlo. */
+  const handleOpenSpot = (spot: SupermarketPOI) => {
+    KitchyAlert.show(
+      spot.name,
+      'Supermercado guardado por ti. El radar avisará al estar a menos de 150 m.',
+      [
+        { text: 'Cerrar', style: 'cancel' },
+        {
+          text: 'Probar aviso en 10 s',
+          onPress: () => {
+            KitchyAlert.show(
+              'Aviso en 10 segundos',
+              'Pulsa el botón de inicio para dejar Kitchy en segundo plano y verás la notificación del sistema.',
+            );
+            SupermarketRadarService.fireTestAlert(
+              { latitude: spot.latitude, longitude: spot.longitude },
+              pendingShoppingCount,
+              dispatch,
+            );
+          },
+        },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            await SupermarketPoiService.removeCustomSupermarket(spot.id);
+            refreshSpots();
+          },
+        },
+      ],
+      { badge: 'Radar Kitchy' },
+    );
+  };
 
   /** Demo sin moverse: dispara el flujo de aviso como si pasaras junto a un súper abierto con productos pendientes. */
   const handleSimulateGeofence = async () => {
@@ -142,9 +193,10 @@ export const ProfileScreen: React.FC = () => {
         KitchyAlert.show(result.title, result.message);
         return;
       }
-      const name = spotName.trim() || 'Mi supermercado';
+      const name = spotName.trim();
       await SupermarketPoiService.addCustomSupermarket(result.coords, name);
       setSpotName('');
+      refreshSpots();
       KitchyAlert.show(
         `«${name}» guardado aquí`,
         'Tu ubicación actual cuenta ya como supermercado. Pulsa «Comprobar radar ahora» y después «Probar aviso en 10 s».',
@@ -489,22 +541,49 @@ export const ProfileScreen: React.FC = () => {
 
         {isRadarEnabled && (
           <TouchableOpacity
-            style={styles.radarCheckBtn}
+            style={[
+              styles.radarCheckBtn,
+              !spotName.trim() && styles.radarCheckBtnDisabled,
+            ]}
             onPress={handleUseHereAsSupermarket}
-            disabled={isCheckingRadar}
+            disabled={isCheckingRadar || !spotName.trim()}
             activeOpacity={0.8}
             testID="btn-radar-use-here"
           >
             <VectorIcon name="location" size={16} color={Colors.primaryGreen} />
             <Text style={styles.radarCheckText}>
-              Usar mi ubicación actual como supermercado
+              {spotName.trim()
+                ? 'Usar mi ubicación actual como supermercado'
+                : 'Escribe un nombre para guardar tu ubicación'}
             </Text>
           </TouchableOpacity>
         )}
 
+        {isRadarEnabled && customSpots.length > 0 && (
+          <View style={styles.mySpotsWrap}>
+            <Text style={styles.mySpotsTitle}>MIS SUPERMERCADOS</Text>
+            <View style={styles.mySpotsRow}>
+              {customSpots.map(spot => (
+                <TouchableOpacity
+                  key={spot.id}
+                  style={styles.mySpotChip}
+                  onPress={() => handleOpenSpot(spot)}
+                  activeOpacity={0.8}
+                  testID={`custom-spot-${spot.id}`}
+                >
+                  <VectorIcon name="location" size={14} color={Colors.primaryGreen} />
+                  <Text style={styles.mySpotText} numberOfLines={1}>
+                    {spot.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
         {isRadarEnabled && (
           <TouchableOpacity
-            style={styles.radarCheckBtn}
+            style={[styles.radarCheckBtn, styles.radarCheckBtnLast]}
             onPress={handleSimulateGeofence}
             disabled={isSimulating}
             activeOpacity={0.8}
@@ -909,6 +988,45 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 230, 118, 0.35)',
     backgroundColor: 'rgba(0, 230, 118, 0.08)',
     paddingHorizontal: 14,
+  },
+  radarCheckBtnLast: {
+    marginBottom: 16,
+  },
+  radarCheckBtnDisabled: {
+    opacity: 0.4,
+  },
+  mySpotsWrap: {
+    marginTop: 12,
+  },
+  mySpotsTitle: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 8,
+  },
+  mySpotsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  mySpotChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: '#1C1C1E',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.35)',
+  },
+  mySpotText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   radarNameInput: {
     minHeight: 48,

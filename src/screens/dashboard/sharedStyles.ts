@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { Typography } from '../../theme';
 
 /** Estilos usados por más de un componente. */
 export const shared = StyleSheet.create({
@@ -12,6 +13,7 @@ export const shared = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
+    fontFamily: Typography.heading,
     color: '#FFFFFF',
   },
   modalOverlay: {

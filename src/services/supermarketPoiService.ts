@@ -271,6 +271,15 @@ export class SupermarketPoiService {
     return poi;
   }
 
+  /** Elimina un súper guardado a mano por el usuario. */
+  static async removeCustomSupermarket(id: string): Promise<void> {
+    const list = await this.getCustomSupermarkets();
+    await AsyncStorage.setItem(
+      CUSTOM_POI_KEY,
+      JSON.stringify(list.filter(p => p.id !== id)),
+    );
+  }
+
   /** Busca supermercados locales en la base de datos offline (lista fija). */
   static findInOfflineDatabase(
     coords: Coordinates,

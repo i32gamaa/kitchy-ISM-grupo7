@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
-import { Colors } from '../../theme';
+import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { shared } from './sharedStyles';
 import { House } from '../../types';
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: '800',
+    fontFamily: Typography.heading,
     color: '#FFFFFF',
   },
   modalSubtitle: {
@@ -154,6 +155,7 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     fontSize: 13,
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
   houseOption: {
     flexDirection: 'row',
@@ -195,6 +197,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
   houseOptionNameActive: {
     color: Colors.primaryGreen,
@@ -214,11 +217,13 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 11,
     fontWeight: '800',
+    fontFamily: Typography.heading,
   },
   switchHouseActionText: {
     color: '#9CA3AF',
     fontSize: 12,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
   },
   manageHousesLinkBtn: {
     marginTop: 8,
@@ -234,5 +239,6 @@ const styles = StyleSheet.create({
     color: Colors.primaryGreen,
     fontSize: 13,
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
 });

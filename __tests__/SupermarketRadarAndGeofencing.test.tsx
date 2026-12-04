@@ -303,6 +303,45 @@ describe('⚡ SupermarketRadarAndGeofencing: Reescritura del Motor de Rastreo �
       store.dispatch(setRadarEnabled(false));
     });
 
+    test('Perfil: «usar mi ubicación» exige nombre y «Mis supermercados» lista los guardados', async () => {
+      const { setRadarEnabled } = require('../src/store/hardwareSlice');
+      const { SupermarketPoiService } = require('../src/services/supermarketPoiService');
+      store.dispatch(setRadarEnabled(true));
+      const poi = await SupermarketPoiService.addCustomSupermarket(
+        { latitude: 37.88, longitude: -4.78 },
+        'El Jamón',
+      );
+      let renderer: any;
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(
+          <Provider store={store}>
+            <ProfileScreen />
+          </Provider>
+        );
+      });
+      const useHere = () =>
+        renderer.root.findAll(
+          (n: any) => n.props.testID === 'btn-radar-use-here' && typeof n.props.onPress === 'function',
+        )[0];
+      expect(useHere().props.disabled).toBe(true);
+      await ReactTestRenderer.act(async () =>
+        renderer.root.findByProps({ testID: 'input-radar-spot-name' }).props.onChangeText('Otro súper'),
+      );
+      expect(useHere().props.disabled).toBe(false);
+      const chip = renderer.root.findAll(
+        (n: any) => n.props.testID === `custom-spot-${poi.id}` && typeof n.props.onPress === 'function',
+      )[0];
+      expect(chip).toBeDefined();
+      await ReactTestRenderer.act(async () => {
+        renderer.unmount();
+      });
+      await SupermarketPoiService.removeCustomSupermarket(poi.id);
+      expect(
+        (await SupermarketPoiService.getCustomSupermarkets()).some((p: any) => p.id === poi.id),
+      ).toBe(false);
+      store.dispatch(setRadarEnabled(false));
+    });
+
     test('ProfileScreen integra el Switch del Radar en SENSORES Y GEOFENCING', async () => {
       let renderer: any;
       await ReactTestRenderer.act(async () => {

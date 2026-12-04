@@ -212,6 +212,7 @@ export const DashboardScreen: React.FC = () => {
         <UrgentSection
           urgentItems={urgentItems}
           onCook={() => dispatch(setCurrentTab('cook'))}
+          onPressItem={handlePressPantryItem}
           onPagerScrollChange={enabled =>
             dispatch(setPagerScrollEnabled(enabled))
           }

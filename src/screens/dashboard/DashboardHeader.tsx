@@ -115,6 +115,7 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: 28,
     fontWeight: '800',
+    fontFamily: Typography.heading,
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
@@ -139,6 +140,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
+    fontFamily: Typography.heading,
     marginLeft: 6,
     marginRight: 4,
   },

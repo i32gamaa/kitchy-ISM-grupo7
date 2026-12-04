@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Colors } from '../../theme';
+import { Colors, Typography } from '../../theme';
 import { shared } from './sharedStyles';
 import { InventoryItem } from '../../types';
 import { formatPantryQuantity } from '../../utils/quantityFormatter';
@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.primaryGreen,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
   },
   pantryListCard: {
     backgroundColor: '#1C1C1E',
@@ -143,6 +144,7 @@ const styles = StyleSheet.create({
   pantryName: {
     fontSize: 14,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
     color: '#FFFFFF',
   },
   pantrySubText: {
@@ -159,6 +161,7 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     fontSize: 18,
     fontWeight: 'bold',
+    fontFamily: Typography.heading,
     marginLeft: 4,
   },
   pantryQuantityBadge: {
@@ -171,5 +174,6 @@ const styles = StyleSheet.create({
     color: '#E5E7EB',
     fontSize: 12,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
   },
 });

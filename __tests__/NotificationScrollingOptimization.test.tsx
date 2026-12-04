@@ -57,6 +57,28 @@ describe('Notification Scrolling & Touch Responder Optimization Suite', () => {
     },
   ];
 
+  test('Tocar un alimento urgente abre su ficha para editarlo', async () => {
+    const store = createStore();
+    store.dispatch(setInventory(mockItems));
+    let renderer: any;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <Provider store={store}>
+          <DashboardScreen />
+        </Provider>
+      );
+    });
+    const card = renderer.root.findAll(
+      (n: any) => n.props.testID === 'urgent-item-item-urgent-1' && typeof n.props.onPress === 'function',
+    )[0];
+    expect(card).toBeDefined();
+    await act(async () => card.props.onPress());
+    const { ProductDetailSheet } = require('../src/components/ProductDetailSheet');
+    const sheet = renderer.root.findByType(ProductDetailSheet);
+    expect(sheet.props.item.id).toBe('item-urgent-1');
+    expect(sheet.props.visible).toBe(true);
+  });
+
   test('Urgent carousel has smooth horizontal scroll configuration without touch clipping', async () => {
     const store = createStore();
     store.dispatch(setInventory(mockItems));

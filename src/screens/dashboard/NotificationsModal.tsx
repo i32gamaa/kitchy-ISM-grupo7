@@ -367,6 +367,7 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     fontSize: 13,
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
   notifModalScroll: {
     marginTop: 12,
@@ -432,6 +433,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 10.5,
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
   notifSectionHint: {
     fontSize: 11.5,
@@ -596,6 +598,7 @@ const styles = StyleSheet.create({
   notifChatSender: {
     color: '#D1D5DB',
     fontWeight: '700',
+    fontFamily: Typography.heading,
   },
   notifChatActionBtn: {
     flexDirection: 'row',

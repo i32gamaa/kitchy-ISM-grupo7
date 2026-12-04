@@ -7,7 +7,7 @@ import {
   ScrollView,
   Image,
 } from 'react-native';
-import { Colors } from '../../theme';
+import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { shared } from './sharedStyles';
 import { InventoryItem } from '../../types';
@@ -18,8 +18,10 @@ import { getProductImageUrl } from '../../utils/receiptOcrParser';
 export const UrgentSection: React.FC<{
   urgentItems: InventoryItem[];
   onCook: (item: InventoryItem) => void;
+  /** Toca la tarjeta: abre la ficha del producto para editarlo (cantidad, caducidad, categoría…). */
+  onPressItem?: (item: InventoryItem) => void;
   onPagerScrollChange: (enabled: boolean) => void;
-}> = ({ urgentItems, onCook, onPagerScrollChange }) => {
+}> = ({ urgentItems, onCook, onPressItem, onPagerScrollChange }) => {
   return (
     <>
       <View style={shared.sectionHeaderRow}>
@@ -58,8 +60,11 @@ export const UrgentSection: React.FC<{
         {urgentItems.map(item => {
           const isRed = item.urgencyLevel === 'Red';
           return (
-            <View
+            <TouchableOpacity
               key={item.id}
+              testID={`urgent-item-${item.id}`}
+              activeOpacity={0.85}
+              onPress={() => onPressItem?.(item)}
               style={[
                 styles.urgentCard,
                 isRed ? styles.urgentCardRed : styles.urgentCardAmber,
@@ -121,7 +126,7 @@ export const UrgentSection: React.FC<{
                   </Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           );
         })}
       </ScrollView>
@@ -181,6 +186,7 @@ const styles = StyleSheet.create({
   urgencyBadgeText: {
     fontSize: 11,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
   },
   urgencyTextAmber: {
     color: '#F59E0B',
@@ -216,6 +222,7 @@ const styles = StyleSheet.create({
   urgentFoodTitle: {
     fontSize: 15,
     fontWeight: '700',
+    fontFamily: Typography.heading,
     color: '#FFFFFF',
   },
   urgentFoodDetails: {

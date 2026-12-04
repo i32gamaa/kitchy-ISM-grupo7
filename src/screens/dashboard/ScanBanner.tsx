@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors } from '../../theme';
+import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 
 /** Banner para escanear un ticket o usar NFC. */
@@ -62,6 +62,7 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontSize: 14,
     fontWeight: '700',
+    fontFamily: Typography.heading,
     color: '#FFFFFF',
   },
   bannerSubtitle: {
@@ -77,5 +78,6 @@ const styles = StyleSheet.create({
     color: Colors.primaryGreen,
     fontSize: 12,
     fontWeight: '600',
+    fontFamily: Typography.headingSemiBold,
   },
 });
