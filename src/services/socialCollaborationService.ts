@@ -24,11 +24,21 @@ export function resolveMediaUrl(url?: string | null): string | undefined {
   return url.startsWith('/') ? `${API_BASE_URL}${url}` : url;
 }
 
+/**
+ * El servidor devuelve las fechas UTC sin sufijo de zona ("2026-12-04T12:58:51.21"). JavaScript las interpreta como
+ * hora LOCAL, así que en España un mensaje recién enviado parecía de hace 1-2 horas y la campanita lo daba por leído.
+ */
+export function ensureUtc(iso?: string): string | undefined {
+  if (!iso || /(Z|[+-]\d{2}:?\d{2})$/i.test(iso)) return iso;
+  return `${iso}Z`;
+}
+
 export function normalizeServerMessage(raw: any): HouseMessage {
   if (!raw) return raw;
   const { replyTo, ...base } = raw;
   const rest = {
     ...base,
+    ...(base.createdAt ? { createdAt: ensureUtc(base.createdAt) } : {}),
     ...(base.mediaUrl ? { mediaUrl: resolveMediaUrl(base.mediaUrl) } : {}),
     ...(base.mediaThumbnailUrl
       ? { mediaThumbnailUrl: resolveMediaUrl(base.mediaThumbnailUrl) }

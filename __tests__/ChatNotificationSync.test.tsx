@@ -11,6 +11,7 @@ import {
 } from '../src/store/houseSocialSlice';
 import { ChatNotificationSync } from '../src/services/chatNotificationSync';
 import { SocialCollaborationService } from '../src/services/socialCollaborationService';
+import { ensureUtc } from '../src/services/socialCollaborationService';
 import { AUTH_TOKEN_KEY } from '../src/services/api';
 import { useDashboardNotifications } from '../src/screens/dashboard/useDashboardNotifications';
 
@@ -100,6 +101,60 @@ describe('Campanita: mensajes de los hogares', () => {
       );
     });
     expect(latest.compactChatNotifications.some(n => n.houseId === house.id)).toBe(false);
+    await act(async () => r.unmount());
+  });
+
+  it('lo recibido mientras no estabas conectado (últimas 24 h) aparece al entrar con otro usuario', async () => {
+    const house = store.getState().auth.availableHouses[1] ?? store.getState().auth.availableHouses[0];
+    store.dispatch(setCredentials({ token: 'tok', userId: 'otro', email: 'o', fullName: 'Otro' }));
+    const sentWhileAway = msg('w1', house.id, 'luis', new Date(Date.now() - 3600 * 1000).toISOString(), {
+      content: 'Compra leche',
+    });
+    (globalThis as any).fetch = jest.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes(house.id) ? [sentWhileAway] : []),
+    }));
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = ReactTestRenderer.create(
+        <Provider store={store}>
+          <Probe />
+        </Provider>,
+      );
+    });
+    await act(async () => {
+      await ChatNotificationSync.syncOnce();
+    });
+    const n = latest.compactChatNotifications.find(x => x.houseId === house.id);
+    expect(n?.lastMessageText).toBe('Compra leche');
+    await act(async () => r.unmount());
+  });
+
+  it('las fechas del servidor sin sufijo de zona se tratan como UTC (el mensaje recién enviado no parece antiguo)', () => {
+    expect(ensureUtc('2026-12-04T12:58:51.2136797')).toBe('2026-12-04T12:58:51.2136797Z');
+    expect(ensureUtc('2026-12-04T12:58:51Z')).toBe('2026-12-04T12:58:51Z');
+    expect(ensureUtc('2026-12-04T12:58:51+01:00')).toBe('2026-12-04T12:58:51+01:00');
+  });
+
+  it('un mensaje con fecha sin zona, enviado tras la última lectura, cuenta como no leído', async () => {
+    const house = store.getState().auth.availableHouses[0];
+    store.dispatch(setCredentials({ token: 'tok', userId: 'beto', email: 'b', fullName: 'Beto' }));
+    store.dispatch(markHouseAsRead(house.id));
+    await new Promise<void>(res => setTimeout(() => res(), 30));
+    // Igual que responde el servidor: UTC sin "Z"
+    const naive = new Date().toISOString().replace('Z', '');
+    (globalThis as any).fetch = jest.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes(house.id) ? [msg('n1', house.id, 'ana', naive, { content: 'Hola Beto' })] : []),
+    }));
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = ReactTestRenderer.create(<Provider store={store}><Probe /></Provider>);
+    });
+    await act(async () => {
+      await ChatNotificationSync.syncOnce();
+    });
+    expect(latest.compactChatNotifications.find(n => n.houseId === house.id)?.lastMessageText).toBe('Hola Beto');
     await act(async () => r.unmount());
   });
 

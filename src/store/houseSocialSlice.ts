@@ -140,6 +140,23 @@ export const houseSocialSlice = createSlice({
     markHouseAsRead: (state, action: PayloadAction<string>) => {
       state.lastReadTimestamps[action.payload] = new Date().toISOString();
     },
+    /** Fija desde cuándo cuenta un hogar como "leído" (línea base de la campanita). */
+    setHouseLastRead: (
+      state,
+      action: PayloadAction<{ houseId: string; timestamp: string }>,
+    ) => {
+      state.lastReadTimestamps[action.payload.houseId] =
+        action.payload.timestamp;
+    },
+    /** Recupera las marcas de lectura guardadas del usuario (sin pisar las más recientes ya presentes). */
+    hydrateLastRead: (state, action: PayloadAction<Record<string, string>>) => {
+      Object.entries(action.payload).forEach(([houseId, ts]) => {
+        const current = state.lastReadTimestamps[houseId];
+        if (!current || new Date(ts) > new Date(current)) {
+          state.lastReadTimestamps[houseId] = ts;
+        }
+      });
+    },
     setActiveHouseId: (state, action: PayloadAction<string>) => {
       state.activeHouseId = action.payload;
     },
@@ -259,6 +276,8 @@ export const {
   confirmMessageSent,
   receiveIncomingMessage,
   mergeHouseMessages,
+  setHouseLastRead,
+  hydrateLastRead,
   setMembers,
   updateOnlinePresence,
   setMemberPresence,

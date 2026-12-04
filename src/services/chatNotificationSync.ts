@@ -1,7 +1,11 @@
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { store } from '../store';
-import { markHouseAsRead, mergeHouseMessages } from '../store/houseSocialSlice';
+import {
+  hydrateLastRead,
+  mergeHouseMessages,
+  setHouseLastRead,
+} from '../store/houseSocialSlice';
 import { AUTH_TOKEN_KEY, API_BASE_URL } from './api';
 import {
   SocialCollaborationService,
@@ -9,6 +13,9 @@ import {
 } from './socialCollaborationService';
 
 const POLL_INTERVAL_MS = 20000;
+/** Un hogar nuevo para este usuario cuenta como no leído lo recibido en las últimas 24 h (p. ej. mientras estuvo fuera). */
+const FIRST_SEEN_WINDOW_MS = 24 * 3600 * 1000;
+const readKey = (userId: string) => `@kitchy_chat_lastread_${userId}`;
 
 /**
  * Mantiene al día los mensajes de TODOS los hogares del usuario aunque no tenga el chat abierto, para que la campanita
@@ -21,26 +28,68 @@ const POLL_INTERVAL_MS = 20000;
 export class ChatNotificationSync {
   private static timer: ReturnType<typeof setInterval> | null = null;
   private static running = false;
+  private static rerun = false;
+  private static unsubscribeStore: (() => void) | null = null;
+  private static appStateSub: { remove: () => void } | null = null;
+  private static hydratedFor: string | null = null;
+  private static lastSaved = '';
 
   static start(): void {
     if (this.timer) return;
-    this.syncOnce();
     this.timer = setInterval(() => this.syncOnce(), POLL_INTERVAL_MS);
+    // Al volver a la app se sincroniza al momento (no esperar al siguiente ciclo)
+    this.appStateSub = AppState.addEventListener('change', s => {
+      if (s === 'active') this.syncOnce();
+    });
+    // Guarda las marcas de lectura por usuario: así lo recibido mientras no estabas conectado sigue pendiente
+    this.unsubscribeStore = store.subscribe(() => {
+      const { auth, houseSocial } = store.getState();
+      if (!auth.isAuthenticated || this.hydratedFor !== auth.userId) return;
+      const json = JSON.stringify(houseSocial.lastReadTimestamps);
+      if (json === this.lastSaved) return;
+      this.lastSaved = json;
+      AsyncStorage.setItem(readKey(auth.userId), json).catch(() => {});
+    });
+    this.syncOnce();
   }
 
   static stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.unsubscribeStore?.();
+    this.unsubscribeStore = null;
+    this.appStateSub?.remove();
+    this.appStateSub = null;
+    this.hydratedFor = null;
+    this.lastSaved = '';
+  }
+
+  /** Carga las marcas de lectura guardadas de este usuario (una vez por sesión). */
+  private static async hydrate(userId: string): Promise<void> {
+    if (this.hydratedFor === userId) return;
+    try {
+      const raw = await AsyncStorage.getItem(readKey(userId));
+      if (raw) store.dispatch(hydrateLastRead(JSON.parse(raw)));
+    } catch {
+      // sin datos guardados: se usará la ventana de 24 h
+    }
+    this.hydratedFor = userId;
   }
 
   static async syncOnce(): Promise<void> {
-    if (this.running || AppState.currentState !== 'active') return;
+    if (AppState.currentState !== 'active') return;
+    // Una petición pedida mientras otra sigue en curso (p. ej. al cargarse los hogares tras el login) se repite al acabar
+    if (this.running) {
+      this.rerun = true;
+      return;
+    }
     const state = store.getState();
     if (!state.auth.isAuthenticated) return;
     this.running = true;
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
       if (!token) return;
+      await this.hydrate(state.auth.userId);
 
       // Tiempo real para el hogar activo (idempotente: no reconecta si ya está conectado)
       const activeId = state.auth.activeHouse?.id;
@@ -56,9 +105,16 @@ export class ChatNotificationSync {
           const messages = ((await res.json()) as any[]).map(
             normalizeServerMessage,
           );
-          // Primera vez que se ve este hogar: el historial anterior cuenta como ya leído para no inundar la campanita
+          // Primera vez que se ve este hogar con este usuario: solo cuenta lo reciente, no todo el historial
           if (!store.getState().houseSocial.lastReadTimestamps[house.id]) {
-            store.dispatch(markHouseAsRead(house.id));
+            store.dispatch(
+              setHouseLastRead({
+                houseId: house.id,
+                timestamp: new Date(
+                  Date.now() - FIRST_SEEN_WINDOW_MS,
+                ).toISOString(),
+              }),
+            );
           }
           store.dispatch(mergeHouseMessages({ houseId: house.id, messages }));
         } catch {
@@ -67,6 +123,10 @@ export class ChatNotificationSync {
       }
     } finally {
       this.running = false;
+      if (this.rerun) {
+        this.rerun = false;
+        this.syncOnce();
+      }
     }
   }
 }

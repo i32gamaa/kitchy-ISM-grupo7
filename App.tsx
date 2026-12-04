@@ -162,6 +162,14 @@ const MainNavigator: React.FC = () => {
     return () => ChatNotificationSync.stop();
   }, [isAuthenticated]);
 
+  // Al cargarse los hogares reales del usuario tras el login, sincroniza enseguida (no esperar al siguiente ciclo)
+  const houseIdsKey = useAppSelector((state) =>
+    state.auth.availableHouses.map((h) => h.id).join(','),
+  );
+  useEffect(() => {
+    if (isAuthenticated) ChatNotificationSync.syncOnce();
+  }, [isAuthenticated, houseIdsKey]);
+
   // Al tocar la notificación del radar se abre la lista de la compra
   useEffect(() => RadarNotifications.subscribeToPress(() => dispatch(setCurrentTab('list'))), [dispatch]);
 
