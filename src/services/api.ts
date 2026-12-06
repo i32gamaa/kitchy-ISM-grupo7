@@ -6,7 +6,7 @@ import { House, InventoryItem, ShoppingItem } from '../types';
 //
 // Las compilaciones de release (el APK que se reparte) no pueden usar localhost: no hay `adb reverse` en el móvil de
 // otra persona. Por eso apuntan al servidor publicado, que debe ser https (Android bloquea http en release).
-export const PRODUCTION_API_URL = 'https://kitchy-api.onrender.com';
+export const PRODUCTION_API_URL = 'https://kitchy-api-1wza.onrender.com';
 export const API_BASE_URL = __DEV__ ? 'http://localhost:5066' : PRODUCTION_API_URL;
 
 export const AUTH_TOKEN_KEY = '@kitchy_jwt_token';
