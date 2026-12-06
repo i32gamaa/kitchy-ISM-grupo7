@@ -41,8 +41,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const pendingNfc = useAppSelector(state => state.hardware.pendingNfcRedirect);
-  const [email, setEmail] = useState(__DEV__ ? 'aleja@uco.es' : '');
-  const [password, setPassword] = useState(__DEV__ ? 'Kitchy2026!' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -110,11 +110,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   };
 
-  const handleQuickDemoLogin = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('Kitchy2026!');
-  };
-
   return (
     <View style={styles.container}>
       {/* Fotografía de Fondo: Cocina Oscura y Minimalista */}
@@ -174,7 +169,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     style={styles.inputField}
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="ej. aleja@uco.es"
+                    placeholder="ej. tucorreo@gmail.com"
                     placeholderTextColor="#6B7280"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -215,65 +210,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               </View>
-
-              {/* Selector Rápido de Cuentas Demo UCO */}
-              {__DEV__ && (
-                <View style={styles.demoPillsArea}>
-                  <Text style={styles.demoTitle}>Acceso Rápido Demo UCO:</Text>
-                  <View style={styles.demoRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.demoPill,
-                        email === 'aleja@uco.es' && styles.demoPillActive,
-                      ]}
-                      onPress={() => handleQuickDemoLogin('aleja@uco.es')}
-                    >
-                      <Text
-                        style={[
-                          styles.demoPillText,
-                          email === 'aleja@uco.es' && styles.demoPillTextActive,
-                        ]}
-                      >
-                        Alejandro
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.demoPill,
-                        email === 'jp@uco.es' && styles.demoPillActive,
-                      ]}
-                      onPress={() => handleQuickDemoLogin('jp@uco.es')}
-                    >
-                      <Text
-                        style={[
-                          styles.demoPillText,
-                          email === 'jp@uco.es' && styles.demoPillTextActive,
-                        ]}
-                      >
-                        JP
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.demoPill,
-                        email === 'david@uco.es' && styles.demoPillActive,
-                      ]}
-                      onPress={() => handleQuickDemoLogin('david@uco.es')}
-                    >
-                      <Text
-                        style={[
-                          styles.demoPillText,
-                          email === 'david@uco.es' && styles.demoPillTextActive,
-                        ]}
-                      >
-                        David
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
 
               {/* Botón Principal: Entrar */}
               <TouchableOpacity
@@ -431,41 +367,6 @@ const styles = StyleSheet.create({
   showPasswordText: {
     color: Colors.primaryGreen,
     fontSize: 12,
-    fontWeight: '700',
-  },
-  demoPillsArea: {
-    marginTop: 4,
-    marginBottom: 18,
-  },
-  demoTitle: {
-    fontSize: 10.5,
-    color: '#9CA3AF',
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  demoRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  demoPill: {
-    backgroundColor: '#24242A',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  demoPillActive: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
-    borderColor: Colors.primaryGreen,
-  },
-  demoPillText: {
-    fontSize: 11.5,
-    color: '#D1D5DB',
-    fontWeight: '600',
-  },
-  demoPillTextActive: {
-    color: Colors.primaryGreen,
     fontWeight: '700',
   },
   loginButton: {

@@ -3,21 +3,21 @@
  * el APK que se reparte, el servidor publicado por https (Android bloquea http en release).
  */
 describe('API_BASE_URL', () => {
-  const originalDev = (global as any).__DEV__;
+  const originalDev = (globalThis as any).__DEV__;
   afterEach(() => {
-    (global as any).__DEV__ = originalDev;
+    (globalThis as any).__DEV__ = originalDev;
     jest.resetModules();
   });
 
   it('usa localhost en desarrollo', () => {
-    (global as any).__DEV__ = true;
+    (globalThis as any).__DEV__ = true;
     jest.isolateModules(() => {
       expect(require('../src/services/api').API_BASE_URL).toBe('http://localhost:5066');
     });
   });
 
   it('usa el servidor publicado por https en release', () => {
-    (global as any).__DEV__ = false;
+    (globalThis as any).__DEV__ = false;
     jest.isolateModules(() => {
       const { API_BASE_URL, PRODUCTION_API_URL } = require('../src/services/api');
       expect(API_BASE_URL).toBe(PRODUCTION_API_URL);
