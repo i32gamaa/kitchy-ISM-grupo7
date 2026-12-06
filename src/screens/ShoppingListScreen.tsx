@@ -22,6 +22,7 @@ import { VectorIcon } from '../components/VectorIcon';
 import { SupermarketRadarService } from '../services/supermarketRadarService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 import { ApiService } from '../services/api';
+import { usePagerLockProps } from '../hooks/usePagerLockProps';
 
 const FILTER_CHIPS = [
   'Todos',
@@ -36,6 +37,7 @@ const FILTER_CHIPS = [
 
 export const ShoppingListScreen: React.FC = () => {
   const dispatch = useAppDispatch();
+  const pagerLockProps = usePagerLockProps();
   const auth = useAppSelector(state => state.auth);
   const shoppingItems = useAppSelector(state => state.shoppingList.items);
   const activeHouse = useAppSelector(state => state.auth.activeHouse);
@@ -293,6 +295,7 @@ export const ShoppingListScreen: React.FC = () => {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterChipsScroll}
+          {...pagerLockProps}
         >
           {FILTER_CHIPS.map(chip => {
             const isSelected = selectedFilter === chip;

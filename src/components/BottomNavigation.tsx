@@ -345,7 +345,13 @@ export const BottomNavigation: React.FC = () => {
           </View>
           <Text style={styles.fabTitle}>ESCANEAR</Text>
         </TouchableOpacity>
-        <Text style={styles.fabSubLabel}>Mantén para hablar</Text>
+        <Text
+          style={styles.fabSubLabel}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1}
+        >
+          Mantén: voz
+        </Text>
       </View>
     </View>
   );
@@ -438,8 +444,9 @@ const styles = StyleSheet.create({
     fontFamily: Typography.bodySemiBold,
     fontWeight: 'bold',
   },
+  // Hueco central: ancho suficiente para el FAB y su rótulo sin pisar las etiquetas de las pestañas vecinas
   fabSpacer: {
-    width: 68,
+    width: 76,
   },
   fabWrapper: {
     position: 'absolute',

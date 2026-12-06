@@ -63,7 +63,7 @@ export const NotificationsModal: React.FC<{
               <View style={styles.notifModalIconBadge}>
                 <VectorIcon name="bell" size={18} color={Colors.primaryGreen} />
               </View>
-              <View>
+              <View style={styles.notifModalTitleWrap}>
                 <Text style={styles.notifModalTitle}>Notificaciones</Text>
                 <Text style={styles.notifModalSubtitle}>
                   Caducidades, mensajes de hogar y avisos del radar
@@ -393,6 +393,11 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
+  // El bloque de título cede ancho (el subtítulo pasa a varias líneas) para no quedar bajo el botón de cerrar
+  notifModalTitleWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
   notifModalIconBadge: {
     width: 38,
     height: 38,
@@ -414,6 +419,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   notifModalCloseBtn: {
+    flexShrink: 0,
+    marginLeft: 10,
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -475,6 +482,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   notifSectionTitle: {
+    flexShrink: 1,
     fontSize: 12,
     fontFamily: Typography.headingSemiBold,
     fontWeight: '800',
@@ -573,6 +581,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   notifConfirmBtn: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -601,6 +610,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   notifSetDateBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: '#000000',
     fontSize: 12,
     fontFamily: Typography.bodySemiBold,
@@ -627,6 +638,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   notifChatHouseName: {
+    flexShrink: 1,
     fontSize: 14,
     fontFamily: Typography.headingSemiBold,
     fontWeight: '700',

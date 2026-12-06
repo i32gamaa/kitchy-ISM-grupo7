@@ -459,7 +459,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.actionIconBox}>
               <Text style={styles.actionIconSymbol}>i</Text>
             </View>
-            <View>
+            <View style={styles.actionRowTextWrap}>
               <Text style={styles.actionRowTitle}>Mis Datos</Text>
               <Text style={styles.actionRowDesc}>
                 Nombre, correo electrónico y preferencias
@@ -479,7 +479,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.actionIconBox}>
               <Text style={styles.actionIconSymbol}>#</Text>
             </View>
-            <View>
+            <View style={styles.actionRowTextWrap}>
               <Text style={styles.actionRowTitle}>Cambiar Contraseña</Text>
               <Text style={styles.actionRowDesc}>
                 Actualiza tu clave de acceso de forma segura
@@ -641,7 +641,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.actionIconBox}>
               <Text style={styles.actionIconSymbol}>?</Text>
             </View>
-            <View>
+            <View style={styles.actionRowTextWrap}>
               <Text style={styles.actionRowTitle}>
                 Preguntas Frecuentes (FAQ)
               </Text>
@@ -664,7 +664,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.actionIconBox}>
               <Text style={styles.actionIconSymbol}>§</Text>
             </View>
-            <View>
+            <View style={styles.actionRowTextWrap}>
               <Text style={styles.actionRowTitle}>Política de Privacidad</Text>
               <Text style={styles.actionRowDesc}>
                 Protección de datos personales y privacidad por hogar
@@ -1294,11 +1294,17 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 2,
   },
+  // El bloque de texto cede ancho (el texto baja de línea) para no quedar bajo la flecha en pantallas estrechas
+  actionRowTextWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
   actionRowChevron: {
     color: '#6B7280',
     fontSize: 22,
     fontWeight: '300',
     marginLeft: 8,
+    flexShrink: 0,
   },
   systemInfoCard: {
     backgroundColor: '#18181C',

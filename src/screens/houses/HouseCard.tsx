@@ -221,11 +221,17 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    rowGap: 12,
+    columnGap: 12,
   },
+  // Con poco ancho (móvil) el bloque de miembros/código pasa a su propia línea en vez de quedar aplastado en una
+  // columna de pocos píxeles junto a los botones.
   memberInfoRow: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 140,
   },
   membersCountText: {
     fontSize: 11.5,
@@ -244,6 +250,7 @@ const styles = StyleSheet.create({
   },
   cardActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },

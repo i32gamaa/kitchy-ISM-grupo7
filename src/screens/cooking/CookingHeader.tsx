@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { Colors, Typography } from '../../theme';
@@ -41,7 +40,7 @@ export const CookingHeader: React.FC<{
   return (
     <View style={styles.header}>
       <View style={styles.headerTopRow}>
-        <View>
+        <View style={styles.headerTitleBlock}>
           <Text style={styles.headerMainTitle}>Cocinar</Text>
           <Text style={styles.headerSubtitle}>
             Recetas inteligentes con lo que tienes en casa
@@ -114,11 +113,7 @@ export const CookingHeader: React.FC<{
       </View>
 
       {/* 2. Píldoras de Filtros Culinarios */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterPillsScroll}
-      >
+      <View style={styles.filterPillsWrap} testID="recipe-filter-pills">
         {FILTER_PILLS.map(pill => {
           const isSelected = activeFilter === pill.id;
           return (
@@ -145,7 +140,7 @@ export const CookingHeader: React.FC<{
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 };
@@ -161,7 +156,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 16,
+  },
+  // El bloque del título cede espacio (el subtítulo pasa a dos líneas) para que el selector de raciones no se salga
+  // de la pantalla en móviles estrechos.
+  headerTitleBlock: {
+    flex: 1,
+    flexShrink: 1,
   },
   headerMainTitle: {
     color: '#FFFFFF',
@@ -177,6 +179,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   servingsSelector: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#1C1C1E',
@@ -225,6 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#00E676',
     paddingVertical: 12,
+    paddingHorizontal: 12,
     borderRadius: 14,
     gap: 8,
     shadowColor: '#00E676',
@@ -234,6 +238,9 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   generateAiButtonText: {
+    // Puede ocupar dos líneas en móviles estrechos; sin shrink el texto desborda y empuja el icono fuera del botón
+    flexShrink: 1,
+    textAlign: 'center',
     color: '#000000',
     fontSize: 14,
     fontWeight: '700',
@@ -256,7 +263,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: Typography.family,
   },
-  filterPillsScroll: {
+  // Los filtros se reparten en varias líneas en vez de deslizarse: una lista horizontal dentro del paginador de
+  // pestañas (también horizontal) pierde el gesto en Android y las últimas opciones quedaban inalcanzables.
+  filterPillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     paddingBottom: 6,
   },
