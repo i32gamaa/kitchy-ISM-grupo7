@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Kitchy.Core.Models;
 
 namespace Kitchy.Infrastructure.Data
@@ -11,6 +13,21 @@ namespace Kitchy.Infrastructure.Data
         public static async Task SeedAsync(KitchyDbContext context)
         {
             await context.Database.EnsureCreatedAsync();
+
+            // Supabase/PostgreSQL: EnsureCreated se salta la creación si la base de datos "ya tiene tablas", y una base
+            // de Supabase recién creada ya trae las suyas (esquemas auth, storage...), así que nuestras tablas del
+            // esquema public nunca llegaban a crearse. Si falta la tabla de usuarios, se crean explícitamente.
+            if (context.Database.ProviderName?.Contains("Npgsql") == true)
+            {
+                var creator = context.GetService<IRelationalDatabaseCreator>();
+                var hasUsersTable = false;
+                try { await context.Users.AnyAsync(); hasUsersTable = true; }
+                catch (Exception) { hasUsersTable = false; }
+                if (!hasUsersTable)
+                {
+                    await creator.CreateTablesAsync();
+                }
+            }
 
             // Limpieza: antes los usuarios de demostración llevaban una foto de mujer por defecto; ahora sin foto se
             // muestra la inicial del nombre, así que se retira esa foto de las bases de datos ya creadas.
