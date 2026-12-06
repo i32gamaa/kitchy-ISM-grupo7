@@ -109,3 +109,7 @@ backend/**/App_Data/
 
 # Guia de ejecucion del equipo (notas locales, no se publican)
 GUIA_EJECUCION_EQUIPO.md
+
+# Instrucciones y skills locales de Claude Code (no se publican)
+.claude/
+CLAUDE.md
