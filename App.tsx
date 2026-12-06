@@ -25,6 +25,7 @@ import { Colors } from './src/theme';
 import { BottomNavigation } from './src/components/BottomNavigation';
 import { SplashScreen } from './src/components/SplashScreen';
 import { CustomAlertModal } from './src/components/CustomAlertModal';
+import { UpdateRequiredModal } from './src/components/UpdateRequiredModal';
 import { KitchyAlert } from './src/services/kitchyAlert';
 import { ApiService } from './src/services/api';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -397,6 +398,7 @@ export default function App() {
     <Provider store={store}>
       <SafeAreaProvider>
         <MainNavigator />
+        <UpdateRequiredModal />
       </SafeAreaProvider>
     </Provider>
   );

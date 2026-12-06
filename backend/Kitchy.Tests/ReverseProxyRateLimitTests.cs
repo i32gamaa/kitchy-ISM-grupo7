@@ -15,6 +15,8 @@ namespace Kitchy.Tests
     /// comprueban que la API toma la IP real de X-Forwarded-For para el límite de intentos de login: si no, una clase
     /// entera registrándose a la vez compartiría un único contador y recibiría 429.
     /// </summary>
+    // Estos tests arrancan la API completa y usan variables de entorno: no pueden ejecutarse en paralelo entre sí
+    [Collection("ApiHostEnv")]
     public class ReverseProxyRateLimitTests : IDisposable
     {
         private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"kitchy_rl_{Guid.NewGuid():N}.db");

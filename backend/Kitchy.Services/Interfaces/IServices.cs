@@ -74,6 +74,12 @@ namespace Kitchy.Services.Interfaces
         string GenerateJwtToken(string userId, string email, string fullName, List<Guid> houseIds);
     }
 
+    /// <summary>Información de la última versión publicada de la app (actualización obligatoria).</summary>
+    public interface IAppUpdateService
+    {
+        AppVersionDto GetVersionInfo();
+    }
+
     public interface IUserService
     {
         Task<UserProfileDto?> GetProfileAsync(string userId);

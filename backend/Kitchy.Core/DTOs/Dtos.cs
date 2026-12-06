@@ -391,6 +391,14 @@ namespace Kitchy.Core.DTOs
         string? TranslatedSubtype = null,
         double Confidence = 0.9
     );
+    /// <summary>Versión de la app publicada: la app instalada se compara con estos números para exigir la actualización.</summary>
+    public record AppVersionDto(
+        int LatestVersionCode,
+        int MinSupportedVersionCode,
+        string? VersionName,
+        string DownloadUrl,
+        string? Notes = null
+    );
 }
 
 

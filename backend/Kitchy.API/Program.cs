@@ -63,6 +63,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IHouseSocialService, HouseSocialService>();
 builder.Services.AddScoped<IHouseCollaborationNotifier, HouseCollaborationNotifier>();
+builder.Services.AddSingleton<IAppUpdateService, AppUpdateService>();
 
 // 4. SignalR Realtime Hub
 builder.Services.AddSignalR();
