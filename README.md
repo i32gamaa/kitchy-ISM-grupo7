@@ -4,6 +4,20 @@ Kitchy es una aplicación móvil para organizar la cocina de un hogar compartido
 
 Es un proyecto académico del Grupo 7 de ISM (Universidad de Córdoba). El cliente es una app Android escrita en React Native y el servidor es una API en ASP.NET Core con base de datos PostgreSQL alojada en Supabase.
 
+## Descarga de la aplicación
+
+El APK de Android se puede descargar desde [esta carpeta de Google Drive](https://drive.google.com/drive/folders/1b8RERj8AF76oNoEY6Fa1ma259MVtjg9w?usp=sharing). La app se conecta a un servidor publicado en Internet, por lo que no hace falta instalar nada más.
+
+**Requisitos:** un móvil o tablet Android de 64 bits (prácticamente todos los modelos recientes). No es compatible con el emulador de PC.
+
+**Instalación:**
+1. Descargar `app-release.apk` y abrirlo desde el dispositivo.
+2. Si Android lo pide, permitir la instalación de aplicaciones de origen desconocido para la app desde la que se abre el archivo (navegador o Drive).
+3. Si Google Play Protect muestra un aviso, elegir «Instalar de todos modos». El APK está firmado con una clave de desarrollo y no se distribuye por Google Play.
+4. Abrir Kitchy y crear una cuenta con el botón «Regístrate gratis».
+
+El servidor se aloja en un plan gratuito que se suspende tras un rato sin uso, así que la primera conexión después de una pausa puede tardar hasta un minuto.
+
 ## Qué permite hacer
 
 **Despensa**
