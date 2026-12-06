@@ -3,7 +3,11 @@ import { House, InventoryItem, ShoppingItem } from '../types';
 
 // Única fuente de la URL del backend. En Android se usa localhost + `adb reverse tcp:5066 tcp:5066`, que funciona
 // igual en tablet/móvil real por USB y en emulador (10.0.2.2 solo existe en el emulador y no llega desde un dispositivo).
-export const API_BASE_URL = 'http://localhost:5066';
+//
+// Las compilaciones de release (el APK que se reparte) no pueden usar localhost: no hay `adb reverse` en el móvil de
+// otra persona. Por eso apuntan al servidor publicado, que debe ser https (Android bloquea http en release).
+export const PRODUCTION_API_URL = 'https://kitchy-api.onrender.com';
+export const API_BASE_URL = __DEV__ ? 'http://localhost:5066' : PRODUCTION_API_URL;
 
 export const AUTH_TOKEN_KEY = '@kitchy_jwt_token';
 export const USER_INFO_KEY = '@kitchy_user_info';

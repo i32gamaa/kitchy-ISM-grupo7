@@ -206,6 +206,17 @@ if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swa
     app.MapGet("/", () => Results.Redirect("/swagger"));
 }
 
+// Detrás de un proxy inverso (Render, etc.) todas las peticiones llegan desde la IP del proxy. Sin esto el límite de
+// intentos de login/registro (por IP) se compartiría entre TODOS los usuarios y una clase entera registrándose a la vez
+// recibiría 429. Se confía en la cabecera X-Forwarded-For porque la API solo es accesible a través del proxy del host.
+app.UseForwardedHeaders(new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    KnownNetworks = { },
+    KnownProxies = { }
+});
+
 app.UseRouting();
 app.UseCors("KitchyCors");
 app.UseRateLimiter();

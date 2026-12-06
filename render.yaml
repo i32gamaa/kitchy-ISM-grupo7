@@ -1,0 +1,15 @@
+# Blueprint de Render para desplegar la API de Kitchy. Los secretos NO van aquí: la cadena de conexión de Supabase
+# se rellena a mano en el panel (sync: false) y la clave JWT la genera Render.
+services:
+  - type: web
+    name: kitchy-api
+    runtime: docker
+    plan: free
+    region: frankfurt # misma zona que la base de datos de Supabase (eu-central-1)
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    envVars:
+      - key: Jwt__Key
+        generateValue: true
+      - key: ConnectionStrings__PostgreSQL
+        sync: false
