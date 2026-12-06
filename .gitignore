@@ -106,3 +106,6 @@ ui-audit/
 
 # Archivos subidos al chat (fotos/vídeos)
 backend/**/App_Data/
+
+# Guia de ejecucion del equipo (notas locales, no se publican)
+GUIA_EJECUCION_EQUIPO.md

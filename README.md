@@ -1,97 +1,127 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Kitchy
 
-# Getting Started
+Kitchy es una aplicación móvil para organizar la cocina de un hogar compartido. Reúne en un solo sitio la despensa, la lista de la compra, las recetas y la comunicación entre las personas que viven juntas, y se sincroniza entre todos los miembros del hogar.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Es un proyecto académico del Grupo 7 de ISM (Universidad de Córdoba). El cliente es una app Android escrita en React Native y el servidor es una API en ASP.NET Core con base de datos PostgreSQL alojada en Supabase.
 
-## Step 1: Start Metro
+## Qué permite hacer
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+**Despensa**
+- Inventario por hogar con ubicación (nevera, despensa, congelador), cantidad, precio y fecha de caducidad.
+- Semáforo de caducidad y sección de productos urgentes, con acceso directo a su ficha para editarlos.
+- Alta de productos escaneando el código de barras (consulta a Open Food Facts) o fotografiando el ticket de compra, cuyo texto se reconoce en el propio dispositivo con ML Kit.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+**Lista de la compra**
+- Lista compartida que se actualiza en tiempo real y funciona sin conexión; los cambios se sincronizan al recuperarla.
+- Cálculo de lo que falta respecto a una receta y envío de esos productos a la lista.
+- Radar de supermercados: avisa cuando el usuario pasa a menos de 150 m de un supermercado y hay productos pendientes en el hogar activo. Se pueden guardar supermercados propios a partir de la ubicación actual.
+- Lectura de etiquetas NFC que abren directamente la lista del hogar.
 
-```sh
-# Using npm
-npm start
+**Recetas y cocina**
+- Recetas del hogar y sugerencias a partir de lo que hay en la despensa.
+- Modo cocina manos libres: pasos guiados con lectura en voz alta y control por comandos de voz, con botones táctiles de respaldo.
 
-# OR using Yarn
-yarn start
+**Hogares y chat**
+- Varios hogares por usuario, con código de invitación para unirse.
+- Chat del hogar con texto, fotos, vídeos y recetas compartidas, y avisos de actividad (por ejemplo, una compra escaneada).
+- Campana de notificaciones con los mensajes pendientes de todos los hogares.
+
+## Arquitectura
+
+```
+┌────────────────────────┐        HTTPS / SignalR        ┌──────────────────────────┐
+│  App Android           │ ────────────────────────────► │  API ASP.NET Core (.NET 8)│
+│  React Native 0.88     │ ◄──────────────────────────── │  JWT Bearer, Swagger      │
+│  Redux Toolkit         │                               └────────────┬─────────────┘
+│  AsyncStorage (offline)│                                            │ EF Core
+└────────────────────────┘                               ┌────────────▼─────────────┐
+                                                         │ PostgreSQL (Supabase)     │
+                                                         │ SQLite local en desarrollo│
+                                                         └──────────────────────────┘
 ```
 
-## Step 2: Build and run your app
+### Aplicación móvil (`src/`)
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+| Carpeta | Contenido |
+| --- | --- |
+| `screens/` | Pantallas y sus componentes (inicio, lista, cocina, hogares, chat, escáneres, perfil) |
+| `services/` | Acceso a la API, SignalR, voz, NFC, geolocalización, permisos y notificaciones |
+| `store/` | Estado global con Redux Toolkit (`auth`, `inventory`, `shoppingList`, `recipes`, `hardware`, `houseSocial`) |
+| `components/`, `theme/`, `hooks/`, `utils/` | Elementos reutilizables, tema oscuro, hooks y utilidades |
 
-### Android
+El estado se guarda en AsyncStorage y las acciones del usuario se aplican de forma optimista, con marcha atrás si el servidor las rechaza. La interfaz se adapta a móvil y tablet, en vertical y en horizontal.
 
-```sh
-# Using npm
-npm run android
+### Servidor (`backend/`)
 
-# OR using Yarn
-yarn android
+Arquitectura en capas, con la lógica de negocio en los servicios y no en los controladores:
+
+| Proyecto | Responsabilidad |
+| --- | --- |
+| `Kitchy.API` | Controladores REST, hubs de SignalR, autenticación y configuración |
+| `Kitchy.Services` | Reglas de negocio (inventario, lista, recetas, chat, OCR, autenticación) |
+| `Kitchy.Core` | Entidades, DTOs e interfaces |
+| `Kitchy.Infrastructure` | Contexto de EF Core, repositorios y datos iniciales |
+| `Kitchy.Tests` | Pruebas unitarias y de integración (xUnit) |
+
+La autenticación usa JWT Bearer y cada petición se valida contra la pertenencia del usuario al hogar, de modo que los datos de un hogar nunca son visibles para otro. El esquema SQL de referencia está en `backend/schema.sql`.
+
+## Tecnologías
+
+- **Cliente:** React Native 0.88 (Nueva Arquitectura, Hermes), React 19, TypeScript, Redux Toolkit, SignalR, Vision Camera, ML Kit (OCR y códigos de barras), NFC Manager, Notifee.
+- **Servidor:** .NET 8, ASP.NET Core, Entity Framework Core, SignalR, Swagger, BCrypt.
+- **Datos:** PostgreSQL en Supabase; SQLite como alternativa local.
+- **Pruebas:** Jest y React Native Testing Library en el cliente; xUnit en el servidor.
+
+## Puesta en marcha
+
+### Requisitos
+
+- Node.js 22.11 o superior y JDK 17.
+- Android SDK con `adb` en el `PATH`, y un dispositivo Android con la depuración USB activada.
+- SDK de .NET 8.
+- En Windows, clonar el repositorio en una ruta corta (por ejemplo `C:\kitchy-ISM-grupo7`) para no superar el límite de longitud de rutas al compilar el código nativo.
+
+### 1. Servidor
+
+Desde `backend/Kitchy.API`, guardar fuera del repositorio la clave de firma de los tokens y, opcionalmente, la conexión a PostgreSQL:
+
+```bash
+dotnet user-secrets set "Jwt:Key" "<clave aleatoria de al menos 32 bytes>"
+dotnet user-secrets set "ConnectionStrings:PostgreSQL" "<cadena de conexión de Supabase>"
 ```
 
-### iOS
+Si no se define la conexión a PostgreSQL, la API usa una base SQLite local (`kitchy_local.db`). En el primer arranque se crean las tablas y unos datos de demostración.
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+Desde la raíz del proyecto:
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+```bash
+npm run api
 ```
 
-Then, and every time you update your native dependencies, run:
+La API queda escuchando en `http://localhost:5066`, con la documentación de Swagger en `/swagger`. El script `npm run api` equivale a `dotnet run` y además limpia las variables que la extensión C# Dev Kit de VS Code añade a sus terminales y que rompen la compilación.
 
-```sh
-bundle exec pod install
+### 2. Aplicación
+
+```bash
+npm install
+npm start                      # servidor Metro, en una terminal
+npm run adb:reverse            # puentes USB hacia Metro y la API
+npm run android                # compila e instala en el dispositivo
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Con varios dispositivos conectados: `npm run android -- --device <id>`. Hay que repetir `npm run adb:reverse` cada vez que se reconecte el cable.
 
-```sh
-# Using npm
-npm run ios
+## Pruebas
 
-# OR using Yarn
-yarn ios
+```bash
+npx jest --runInBand --forceExit        # cliente
+dotnet test backend/Kitchy.sln          # servidor
+npm run ui:audit                        # auditoría visual con el dispositivo conectado
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+`ui:audit` rota el dispositivo, recorre las pestañas y analiza la jerarquía de vistas para detectar texto cortado, elementos fuera de pantalla y controles solapados. Los informes se guardan en `ui-audit/`, que no se versiona.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## Notas sobre el hardware
 
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- Las funciones que dependen de sensores (cámara, micrófono, ubicación, NFC) piden permiso en el momento de usarse y ofrecen una alternativa manual si se deniega o el dispositivo no lo tiene. Algunas tablets, como la Xiaomi Pad 5, no incluyen NFC.
+- El radar de supermercados necesita el permiso de ubicación «Permitir todo el tiempo» y se detiene por completo al cerrar sesión.
