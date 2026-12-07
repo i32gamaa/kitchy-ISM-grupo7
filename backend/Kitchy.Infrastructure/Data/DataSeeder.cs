@@ -10,7 +10,16 @@ namespace Kitchy.Infrastructure.Data
 {
     public static class DataSeeder
     {
-        public static async Task SeedAsync(KitchyDbContext context)
+        /// <summary>Contraseña de las cuentas de demostración (solo desarrollo). Pública en el repo, por eso nunca debe existir en producción.</summary>
+        private const string DemoPassword = "Kitchy2026!";
+        private static readonly string[] DemoUserIds = { "aleja", "jp", "david" };
+
+        /// <summary>
+        /// Crea el esquema y, solo si <paramref name="seedDemoData"/> es true, los datos de demostración.
+        /// Por qué un flag: la contraseña de las cuentas demo está en el código fuente; si se crearan en producción,
+        /// cualquiera que lea el repo podría entrar en ellas. Por defecto NO se siembra nada de demostración.
+        /// </summary>
+        public static async Task SeedAsync(KitchyDbContext context, bool seedDemoData = false)
         {
             await context.Database.EnsureCreatedAsync();
 
@@ -27,6 +36,8 @@ namespace Kitchy.Infrastructure.Data
                 {
                     await creator.CreateTablesAsync();
                 }
+
+                await EnableRowLevelSecurityAsync(context);
             }
 
             // Limpieza: antes los usuarios de demostración llevaban una foto de mujer por defecto; ahora sin foto se
@@ -40,7 +51,7 @@ namespace Kitchy.Infrastructure.Data
             }
 
             var demoHouseId = Guid.Parse("a0000000-0000-0000-0000-000000000001");
-            if (!await context.Houses.AnyAsync(h => h.Id == demoHouseId))
+            if (seedDemoData && !await context.Houses.AnyAsync(h => h.Id == demoHouseId))
             {
                 var house = new House
                 {
@@ -61,7 +72,7 @@ namespace Kitchy.Infrastructure.Data
                 );
 
                 // Seed Default Users with Cryptographic BCrypt Hashing (RNF5)
-                var defaultPasswordHash = BCrypt.Net.BCrypt.HashPassword("Kitchy2026!");
+                var defaultPasswordHash = BCrypt.Net.BCrypt.HashPassword(DemoPassword);
                 if (!await context.Users.AnyAsync())
                 {
                     context.Users.AddRange(
@@ -275,6 +286,46 @@ namespace Kitchy.Infrastructure.Data
 
                 await context.SaveChangesAsync();
             }
+        }
+
+        /// <summary>
+        /// Activa Row Level Security en TODAS las tablas del esquema public (idempotente, en cada arranque).
+        /// Por qué: Supabase publica el esquema public por su API REST y la clave «anon» va dentro de cualquier APK.
+        /// Las tablas creadas por EF no traen RLS, así que sin esto cualquiera podría leerlas (incluida la de usuarios
+        /// con los hashes). Sin políticas, RLS deniega todo a anon/authenticated; el backend entra con el rol postgres
+        /// (dueño de las tablas, que se salta RLS) y no se ve afectado. La app no usa el cliente de Supabase.
+        /// </summary>
+        public static async Task EnableRowLevelSecurityAsync(KitchyDbContext context)
+        {
+            if (context.Database.ProviderName?.Contains("Npgsql") != true) return;
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+  END LOOP;
+END $$;");
+            }
+            catch (Exception)
+            {
+                // Un fallo aquí no debe impedir arrancar la API; el endurecimiento se reintenta en el siguiente arranque.
+            }
+        }
+
+        /// <summary>
+        /// Ids de cuentas de demostración que siguen aceptando la contraseña pública del repo.
+        /// Se usa en el arranque para avisar en los logs si alguna existe en una base real.
+        /// </summary>
+        public static async Task<string[]> FindDemoAccountsWithDefaultPasswordAsync(KitchyDbContext context)
+        {
+            var demoUsers = await context.Users.Where(u => DemoUserIds.Contains(u.Id)).ToListAsync();
+            return demoUsers
+                .Where(u => !string.IsNullOrEmpty(u.PasswordHash) && BCrypt.Net.BCrypt.Verify(DemoPassword, u.PasswordHash))
+                .Select(u => u.Email)
+                .ToArray();
         }
     }
 }

@@ -78,6 +78,12 @@ if (flag('--dry-run')) {
   process.exit(0);
 }
 
+// Un APK firmado con la clave de depuración (pública) no debe publicarse como actualización oficial
+const gradleProps = path.join(os.homedir(), '.gradle', 'gradle.properties');
+if (!fs.existsSync(gradleProps) || !fs.readFileSync(gradleProps, 'utf8').includes('KITCHY_RELEASE_STORE_FILE')) {
+  fail('Falta la firma de release (KITCHY_RELEASE_* en ~/.gradle/gradle.properties). Ver GUIA_RELEASE.md.');
+}
+
 if (!ghAvailable()) fail('GitHub CLI no está listo. Instálalo y haz `gh auth login` (ver GUIA_RELEASE.md).');
 
 // 1. Subir versiones

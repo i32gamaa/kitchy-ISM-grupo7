@@ -92,15 +92,25 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Clave propia de release. Por qué fuera del repo: quien tenga el keystore puede firmar APKs que Android
+        // acepta como «actualización» de Kitchy. Ruta y contraseñas viven en ~/.gradle/gradle.properties
+        // (KITCHY_RELEASE_*) y NUNCA se suben a git. Si no están definidas (otra máquina, CI) se cae a la de
+        // depuración solo para poder compilar; ese APK no sirve para publicar (scripts/release.js lo impide).
+        if (project.hasProperty('KITCHY_RELEASE_STORE_FILE')) {
+            release {
+                storeFile file(KITCHY_RELEASE_STORE_FILE)
+                storePassword KITCHY_RELEASE_STORE_PASSWORD
+                keyAlias KITCHY_RELEASE_KEY_ALIAS
+                keyPassword KITCHY_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig project.hasProperty('KITCHY_RELEASE_STORE_FILE') ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

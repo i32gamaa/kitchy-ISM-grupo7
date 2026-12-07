@@ -188,7 +188,21 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<KitchyDbContext>();
-    await DataSeeder.SeedAsync(db);
+    // Los datos y cuentas de demostración (contraseña pública en el repo) solo se crean en desarrollo
+    // o si se activa a propósito con Seed:DemoData=true; en producción no existen.
+    var seedDemo = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Seed:DemoData");
+    await DataSeeder.SeedAsync(db, seedDemo);
+
+    if (!seedDemo)
+    {
+        var insecure = await DataSeeder.FindDemoAccountsWithDefaultPasswordAsync(db);
+        if (insecure.Length > 0)
+        {
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup").LogWarning(
+                "SEGURIDAD: {Count} cuenta(s) de demostración conservan la contraseña pública del repositorio: {Accounts}. Cámbiala o elimínalas.",
+                insecure.Length, string.Join(", ", insecure));
+        }
+    }
 }
 
 // Swagger solo en desarrollo (o si se activa explícitamente con Swagger:Enabled=true)

@@ -6,13 +6,13 @@ Es un proyecto académico del Grupo 7 de ISM (Universidad de Córdoba). El clien
 
 ## Descarga de la aplicación
 
-El APK de Android se puede descargar desde [esta carpeta de Google Drive](https://drive.google.com/drive/folders/1b8RERj8AF76oNoEY6Fa1ma259MVtjg9w?usp=sharing). La app se conecta a un servidor publicado en Internet, por lo que no hace falta instalar nada más.
+El APK de Android se descarga desde [la última versión publicada](https://github.com/i32gamaa/kitchy-releases/releases/latest/download/Kitchy.apk) (todas las versiones, en [Releases](https://github.com/i32gamaa/kitchy-releases/releases)). La app se conecta a un servidor publicado en Internet, por lo que no hace falta instalar nada más. Las actualizaciones posteriores las avisa la propia app al abrirla.
 
 **Requisitos:** un móvil o tablet Android de 64 bits (prácticamente todos los modelos recientes). No es compatible con el emulador de PC.
 
 **Instalación:**
-1. Descargar `app-release.apk` y abrirlo desde el dispositivo.
-2. Si Android lo pide, permitir la instalación de aplicaciones de origen desconocido para la app desde la que se abre el archivo (navegador o Drive).
+1. Descargar `Kitchy.apk` y abrirlo desde el dispositivo.
+2. Si Android lo pide, permitir la instalación de aplicaciones de origen desconocido para la app desde la que se abre el archivo (navegador o gestor de archivos).
 3. Si Google Play Protect muestra un aviso, elegir «Instalar de todos modos». El APK está firmado con una clave de desarrollo y no se distribuye por Google Play.
 4. Abrir Kitchy y crear una cuenta con el botón «Regístrate gratis».
 

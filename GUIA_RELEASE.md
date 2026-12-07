@@ -20,3 +20,13 @@ npm run release -- --notes "Qué hay de nuevo"
 
 Después: `git add -A && git commit && git push`, espera a que Render esté «Live» y comprueba `/api/app/version`.
 Si falla algo antes de publicar, el script restaura los ficheros de versión.
+
+## Clave de firma (importante)
+Los APK de release se firman con una clave propia, fuera del repositorio:
+- Keystore: `C:\Users\aleja\kitchy-release.keystore`
+- Ruta y contraseñas: líneas `KITCHY_RELEASE_*` de `~/.gradle/gradle.properties`
+
+**Haz copia de seguridad de las dos cosas en un sitio seguro (gestor de contraseñas, USB).** Si se pierden, no se podrá
+publicar ninguna actualización que Android acepte sobre las instalaciones existentes: todo el mundo tendría que
+desinstalar y reinstalar. Nunca las subas a git. `npm run release` se niega a publicar si la clave no está configurada
+(un APK firmado con la clave de depuración, que es pública, no debe distribuirse).
