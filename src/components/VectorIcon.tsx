@@ -1186,33 +1186,30 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
         </View>
       );
 
-    case 'mic':
+    case 'mic': {
+      // Cápsula arriba, arco en U alrededor, pie y base: cada pieza en su franja para que no se solapen
+      const stroke = Math.max(1.8, size * 0.09);
       return (
-        <View
-          style={{
-            width: size,
-            height: size,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
+        <View style={{ width: size, height: size, alignItems: 'center' }}>
           <View
             style={{
-              width: size * 0.42,
-              height: size * 0.58,
-              borderRadius: size * 0.21,
+              position: 'absolute',
+              top: size * 0.02,
+              width: size * 0.36,
+              height: size * 0.52,
+              borderRadius: size * 0.18,
               backgroundColor: color,
             }}
           />
           <View
             style={{
               position: 'absolute',
-              top: size * 0.18,
-              width: size * 0.72,
-              height: size * 0.52,
-              borderBottomLeftRadius: size * 0.36,
-              borderBottomRightRadius: size * 0.36,
-              borderWidth: Math.max(1.8, size * 0.09),
+              top: size * 0.26,
+              width: size * 0.66,
+              height: size * 0.42,
+              borderBottomLeftRadius: size * 0.33,
+              borderBottomRightRadius: size * 0.33,
+              borderWidth: stroke,
               borderTopWidth: 0,
               borderColor: color,
             }}
@@ -1220,14 +1217,25 @@ export const VectorIcon: React.FC<VectorIconProps> = ({
           <View
             style={{
               position: 'absolute',
-              bottom: size * 0.06,
-              width: Math.max(1.8, size * 0.09),
-              height: size * 0.22,
+              top: size * 0.68,
+              width: stroke,
+              height: size * 0.18,
+              backgroundColor: color,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: size * 0.86,
+              width: size * 0.34,
+              height: stroke,
+              borderRadius: stroke / 2,
               backgroundColor: color,
             }}
           />
         </View>
       );
+    }
 
     case 'bell':
       return (

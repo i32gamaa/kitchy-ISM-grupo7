@@ -485,9 +485,10 @@ const CONTEXTUAL_SUBTYPE_RULES: SubtypeRule[] = [
     url: 'https://images.unsplash.com/photo-1550505095-81378a674395?w=200',
   },
   {
+    // Palabra completa: «cola» a secas dentro de «Cola Cao» o «chocolate» NO es una Coca-Cola
     test: (n) =>
-      n.includes('coca') ||
-      n.includes('cola') ||
+      /\b(coca[- ]?cola|cocacola|coca)\b/.test(n) ||
+      (/\bcola\b/.test(n) && !/\bcao\b/.test(n)) ||
       n.startsWith('cc ') ||
       n === 'cc' ||
       n.includes(' cc '),
@@ -749,7 +750,8 @@ const CONTEXTUAL_SUBTYPE_RULES: SubtypeRule[] = [
     url: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=200',
   },
   {
-    test: (n) => n.includes('te') || n.includes('té') || n.includes('infusion') || n.includes('infusión') || n.includes('manzanilla') || n.includes('poleo'),
+    // «te» como palabra completa: como subcadena aparece en «cho-co-la-te», «tomate»…
+    test: (n) => /\b(te|té)\b/.test(n) || n.includes('infusion') || n.includes('infusión') || n.includes('manzanilla') || n.includes('poleo'),
     term: 'té e infusiones',
     translatedSubtype: 'herbal tea cup bag',
     url: 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=200',

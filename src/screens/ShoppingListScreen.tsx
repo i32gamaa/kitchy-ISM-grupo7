@@ -23,6 +23,8 @@ import { SupermarketRadarService } from '../services/supermarketRadarService';
 import { RadarDeactivationModal } from '../components/RadarDeactivationModal';
 import { ApiService } from '../services/api';
 import { usePagerLockProps } from '../hooks/usePagerLockProps';
+import { VoiceDictationSheet } from '../components/VoiceDictationSheet';
+import { useUserNameResolver } from '../utils/userNames';
 
 const FILTER_CHIPS = [
   'Todos',
@@ -38,6 +40,7 @@ const FILTER_CHIPS = [
 export const ShoppingListScreen: React.FC = () => {
   const dispatch = useAppDispatch();
   const pagerLockProps = usePagerLockProps();
+  const userNameOf = useUserNameResolver();
   const auth = useAppSelector(state => state.auth);
   const shoppingItems = useAppSelector(state => state.shoppingList.items);
   const activeHouse = useAppSelector(state => state.auth.activeHouse);
@@ -50,6 +53,7 @@ export const ShoppingListScreen: React.FC = () => {
   );
   const inputRef = useRef<any>(null);
   const [newItemName, setNewItemName] = useState('');
+  const [isDictateOpen, setIsDictateOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string>('Todos');
   const isRadarEnabled = useAppSelector(state => state.hardware.isRadarEnabled);
   const [isDeactivationModalVisible, setIsDeactivationModalVisible] =
@@ -134,6 +138,41 @@ export const ShoppingListScreen: React.FC = () => {
     ShoppingListSync.add(dispatch, activeHouse.id, newItem);
     setNewItemName('');
     HapticFeedback.selectionAsync();
+  };
+
+  /** Dictado por voz: «añade huevos, leche y pan». Los nombres ya revisados se añaden a la lista compartida. */
+  const handleDictatedNames = (names: string[]) => {
+    const pending = new Set(
+      shoppingItems.filter(i => !i.isChecked).map(i => i.name.trim().toLowerCase()),
+    );
+    const now = Date.now();
+    const fresh: ShoppingItem[] = names
+      .filter(name => !pending.has(name.trim().toLowerCase()))
+      .map((name, idx) => ({
+        id: `shop-${now}-${idx}`,
+        houseId: activeHouse.id,
+        name,
+        quantity: 1,
+        unit: 'ud',
+        isChecked: false,
+        source: 'Voice',
+        addedByUserId: auth.userId,
+        createdAt: new Date().toISOString(),
+        category: determineCategory({ name }),
+      }));
+    if (fresh.length > 0) ShoppingListSync.addMany(dispatch, activeHouse.id, fresh);
+    HapticFeedback.selectionAsync();
+  };
+
+  const handleOpenDictation = () => {
+    if (!activeHouse?.id) {
+      KitchyAlert.show(
+        'Sin hogar',
+        'Crea un hogar o únete a uno con un código antes de añadir productos a la lista.',
+      );
+      return;
+    }
+    setIsDictateOpen(true);
   };
 
   const handleToggleUrgency = () => {
@@ -284,6 +323,15 @@ export const ShoppingListScreen: React.FC = () => {
           onSubmitEditing={() => handleAddItem()}
         />
 
+        <TouchableOpacity
+          style={styles.micBtn}
+          onPress={handleOpenDictation}
+          accessibilityLabel="Añadir a la lista por voz"
+          testID="btn-shopping-dictate"
+        >
+          <VectorIcon name="mic" size={16} color={Colors.primaryGreen} />
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.addBtn} onPress={() => handleAddItem()}>
           <Text style={styles.addBtnText}>+</Text>
         </TouchableOpacity>
@@ -349,8 +397,7 @@ export const ShoppingListScreen: React.FC = () => {
               <View>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemMeta}>
-                  {item.quantity} {item.unit} • Vía {item.source} • Por{' '}
-                  {item.addedByUserId}
+                  Añadido por {userNameOf(item.addedByUserId)}
                 </Text>
               </View>
             </View>
@@ -403,6 +450,13 @@ export const ShoppingListScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+
+      <VoiceDictationSheet
+        visible={isDictateOpen}
+        mode="shopping"
+        onClose={() => setIsDictateOpen(false)}
+        onConfirmShopping={handleDictatedNames}
+      />
 
       {/* Modal Kitchy de Confirmación Glassmorphism para Desactivar Radar */}
       <RadarDeactivationModal
@@ -492,6 +546,15 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     paddingVertical: 10,
+  },
+  micBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 6,
+    backgroundColor: 'rgba(0, 230, 118, 0.12)',
   },
   addBtn: {
     backgroundColor: Colors.primaryGreen,

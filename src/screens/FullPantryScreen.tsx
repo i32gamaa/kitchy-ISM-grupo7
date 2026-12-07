@@ -29,6 +29,7 @@ import { SelectionBar } from './pantry/SelectionBar';
 import { OptionsMenuModal } from './pantry/OptionsMenuModal';
 import { usePantryFilter } from './pantry/usePantryFilter';
 import { ManualEntryModal } from './scanner/ManualEntryModal';
+import { VoiceDictationSheet } from '../components/VoiceDictationSheet';
 import {
   ensureActiveHouse,
   saveDetectedProducts,
@@ -61,6 +62,7 @@ export const FullPantryScreen: React.FC = () => {
   const [depletedItem, setDepletedItem] = useState<InventoryItem | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [isAddFoodOpen, setIsAddFoodOpen] = useState(false);
+  const [isDictateOpen, setIsDictateOpen] = useState(false);
 
   // Apertura directa si se solicita desde la campanita de notificaciones
   useEffect(() => {
@@ -316,6 +318,17 @@ export const FullPantryScreen: React.FC = () => {
     showFeedback(`«${product.name}» añadido a la despensa`);
   };
 
+  /** Dictado por voz: los productos ya revisados por el usuario van directos a la despensa del hogar activo. */
+  const handleDictatedProducts = (products: DetectedProduct[]) => {
+    if (products.length === 0 || !ensureActiveHouse(activeHouse?.id, 'añadir alimentos')) return;
+    saveDetectedProducts(dispatch, products, activeHouse.id, currentUserId || '');
+    showFeedback(
+      products.length === 1
+        ? `«${products[0].name}» añadido a la despensa`
+        : `${products.length} productos añadidos a la despensa`,
+    );
+  };
+
   return (
     <View style={styles.container}>
       <PantryTopBar
@@ -329,6 +342,9 @@ export const FullPantryScreen: React.FC = () => {
         onBack={() => dispatch(setCurrentTab('home'))}
         onOpenMenu={handleOpenMenu}
         onAddFood={() => setIsAddFoodOpen(true)}
+        onDictate={() => {
+          if (ensureActiveHouse(activeHouse?.id, 'añadir alimentos')) setIsDictateOpen(true);
+        }}
       />
 
       {statusFeedback && <FeedbackBanner message={statusFeedback} />}
@@ -368,6 +384,13 @@ export const FullPantryScreen: React.FC = () => {
           setIsMenuOpen(false);
           dispatch(setCurrentTab('scan'));
         }}
+      />
+
+      <VoiceDictationSheet
+        visible={isDictateOpen}
+        mode="pantry"
+        onClose={() => setIsDictateOpen(false)}
+        onConfirmPantry={handleDictatedProducts}
       />
 
       <ManualEntryModal

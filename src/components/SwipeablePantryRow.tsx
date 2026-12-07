@@ -33,6 +33,8 @@ const ACTION_WIDTH = 110;
  * Si la cantidad llega a 0, activa el flujo inteligente de Auto-Lista.
  * Admite modo selección múltiple para agotar/eliminar en lote.
  */
+import { useUserNameResolver } from '../utils/userNames';
+
 export const SwipeablePantryRow: React.FC<SwipeablePantryRowProps> = ({
   item,
   isLast,
@@ -42,6 +44,7 @@ export const SwipeablePantryRow: React.FC<SwipeablePantryRowProps> = ({
   isSelected = false,
   onToggleSelect,
 }) => {
+  const userNameOf = useUserNameResolver();
   const translateX = useRef(new Animated.Value(0)).current;
   const isRed = item.urgencyLevel === 'Red';
   const isAmber = item.urgencyLevel === 'Amber';
@@ -169,7 +172,7 @@ export const SwipeablePantryRow: React.FC<SwipeablePantryRowProps> = ({
                 {item.name}
               </Text>
               <Text style={styles.itemSubText} numberOfLines={1}>
-                {item.location} • Por {item.addedByUserId}
+                {item.location} • Por {userNameOf(item.addedByUserId)}
               </Text>
 
               {/* Badge de Caducidad */}

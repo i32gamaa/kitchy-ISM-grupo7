@@ -15,6 +15,7 @@ export const PantryTopBar: React.FC<{
   onBack: () => void;
   onOpenMenu: () => void;
   onAddFood: () => void;
+  onDictate: () => void;
 }> = ({
   isSelectionMode,
   selectedCount,
@@ -26,6 +27,7 @@ export const PantryTopBar: React.FC<{
   onBack,
   onOpenMenu,
   onAddFood,
+  onDictate,
 }) => {
   return (
     <View style={styles.topBar}>
@@ -69,13 +71,25 @@ export const PantryTopBar: React.FC<{
           </TouchableOpacity>
 
           <View style={styles.titleCenter}>
-            <Text style={styles.screenTitle}>Despensa Completa</Text>
-            <Text style={styles.screenSubtitle}>
+            <Text style={styles.screenTitle} numberOfLines={1}>
+              Despensa Completa
+            </Text>
+            <Text style={styles.screenSubtitle} numberOfLines={1}>
               {houseName || 'Sin hogar'} • {totalItems} alimentos
             </Text>
           </View>
 
           <View style={styles.rightActions}>
+            <TouchableOpacity
+              style={styles.micBtn}
+              onPress={onDictate}
+              activeOpacity={0.7}
+              accessibilityLabel="Añadir alimentos por voz"
+              testID="btn-pantry-dictate"
+            >
+              <VectorIcon name="mic" size={18} color={Colors.primaryGreen} />
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.addFoodBtn}
               onPress={onAddFood}
@@ -113,6 +127,9 @@ const styles = StyleSheet.create({
   },
   titleCenter: {
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    marginHorizontal: 6,
   },
   screenTitle: {
     color: '#FFFFFF',
@@ -144,6 +161,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  micBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#1C1C22',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.35)',
+    marginLeft: 8,
+  },
   addFoodBtn: {
     width: 38,
     height: 38,
@@ -154,6 +182,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   menuDotsBtn: {
+    marginLeft: 8,
     width: 38,
     height: 38,
     borderRadius: 19,

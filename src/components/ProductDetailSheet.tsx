@@ -10,6 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { KeyboardSafeView, keyboardScrollProps } from './KeyboardSafeView';
+import { useUserNameResolver } from '../utils/userNames';
 import { Colors, Typography } from '../theme';
 import { InventoryItem } from '../types';
 import { VectorIcon } from './VectorIcon';
@@ -17,6 +18,7 @@ import { HapticFeedback } from '../services/haptics';
 import { determineCategory } from '../utils/inventoryGrouping';
 import { formatPantryQuantity } from '../utils/quantityFormatter';
 import { CalendarPickerModal } from './CalendarPickerModal';
+import { ExpiryPhotoButton } from './ExpiryPhotoButton';
 import { getProductImageUrl } from '../utils/receiptOcrParser';
 
 export const AVAILABLE_CATEGORIES = [
@@ -51,6 +53,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
   onDepleted,
   onUpdateCategory,
 }) => {
+  const userNameOf = useUserNameResolver();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isCalendarModalVisible, setIsCalendarModalVisible] = useState(false);
   const [quantityInputText, setQuantityInputText] = useState(
@@ -231,7 +234,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
               <Text style={styles.productName}>{item.name}</Text>
               <Text style={styles.addedByText}>
                 {item.location} • Añadido por{' '}
-                <Text style={styles.boldText}>{item.addedByUserId}</Text>
+                <Text style={styles.boldText}>{userNameOf(item.addedByUserId)}</Text>
               </Text>
             </View>
 
@@ -339,6 +342,11 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                   </TouchableOpacity>
                 </View>
               </TouchableOpacity>
+
+              {/* Lectura automática de la fecha impresa en el envase */}
+              <ExpiryPhotoButton
+                onDate={date => onUpdateExpiration(item, date.toISOString())}
+              />
 
               {/* Selector Rápido de Fecha y Botón de Calendario */}
               {isDatePickerOpen && (

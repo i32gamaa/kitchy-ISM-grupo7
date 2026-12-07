@@ -71,8 +71,8 @@ export function determineCategory(item: { name: string; location?: string; categ
   if (
     name.includes('agua') ||
     name.includes('refresco') ||
-    name.includes('coca') ||
-    name.includes('cola') ||
+    // Palabra completa: «cola» también está dentro de «Cola Cao» y de «chocolate», que no son refrescos
+    (/\b(coca|cola|cocacola)\b/.test(name) && !/\bcao\b/.test(name)) ||
     name.includes('fanta') ||
     name.includes('pepsi') ||
     name.includes('sprite') ||
@@ -114,6 +114,11 @@ export function determineCategory(item: { name: string; location?: string; categ
     name.includes('aceite') ||
     name.includes('conserva') ||
     name.includes('harina') ||
+    name.includes('cacao') ||
+    name.includes('cola cao') ||
+    name.includes('colacao') ||
+    name.includes('nesquik') ||
+    name.includes('chocolate') ||
     name.includes('frito') ||
     name.includes('legumbre') ||
     name.includes('garbanzo')

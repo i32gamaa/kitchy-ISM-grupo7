@@ -399,8 +399,8 @@ export function categorizeProduct(rawName: string): { name: string; category: st
   } else if (
     lower.includes('agua') ||
     lower.includes('refresco') ||
-    lower.includes('coca') ||
-    lower.includes('cola') ||
+    // Palabra completa: «cola» también está dentro de «Cola Cao» y de «chocolate», que no son refrescos
+    (/\b(coca|cola|cocacola)\b/.test(lower) && !/\bcao\b/.test(lower)) ||
     lower.includes('fanta') ||
     lower.includes('pepsi') ||
     lower.includes('sprite') ||
@@ -468,6 +468,9 @@ export function categorizeProduct(rawName: string): { name: string; category: st
     lower.includes('café') ||
     lower.includes('chocolate') ||
     lower.includes('cacao') ||
+    lower.includes('cola cao') ||
+    lower.includes('colacao') ||
+    lower.includes('nesquik') ||
     (lower.includes('tomate') &&
       (lower.includes('frito') ||
         lower.includes('conserva') ||

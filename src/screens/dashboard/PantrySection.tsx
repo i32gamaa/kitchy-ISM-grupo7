@@ -6,12 +6,15 @@ import { InventoryItem } from '../../types';
 import { formatPantryQuantity } from '../../utils/quantityFormatter';
 import { getProductImageUrl } from '../../utils/receiptOcrParser';
 
+import { useUserNameResolver } from '../../utils/userNames';
+
 /** Sección "Tu Despensa": últimos productos añadidos. */
 export const PantrySection: React.FC<{
   items: InventoryItem[];
   onSeeAll: () => void;
   onPressItem: (item: InventoryItem) => void;
 }> = ({ items, onSeeAll, onPressItem }) => {
+  const userNameOf = useUserNameResolver();
   return (
     <>
       <View style={[shared.sectionHeaderRow, { marginTop: 24 }]}>
@@ -59,7 +62,7 @@ export const PantrySection: React.FC<{
                 <View style={styles.pantryDetails}>
                   <Text style={styles.pantryName}>{item.name}</Text>
                   <Text style={styles.pantrySubText}>
-                    Añadido por {item.addedByUserId} • {item.location}
+                    Añadido por {userNameOf(item.addedByUserId)} • {item.location}
                   </Text>
                 </View>
               </View>

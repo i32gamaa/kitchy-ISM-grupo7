@@ -61,8 +61,8 @@ export function formatPantryQuantity(
   const isLiquidProduct =
     name.includes('leche') ||
     name.includes('agua') ||
-    name.includes('coca') ||
-    name.includes('cola') ||
+    // Palabra completa: «cola» también está dentro de «Cola Cao» (polvo) y de «chocolate»
+    /\b(coca|cola)\b/.test(name) && !/\bcao\b/.test(name) ||
     name.includes('zumo') ||
     name.includes('cerveza') ||
     name.includes('aceite') ||

@@ -14,6 +14,7 @@ import {
 } from '../../components/KeyboardSafeView';
 import { CalendarPickerModal } from '../../components/CalendarPickerModal';
 import { VectorIcon } from '../../components/VectorIcon';
+import { ExpiryPhotoButton } from '../../components/ExpiryPhotoButton';
 import { Colors } from '../../theme';
 import { DetectedProduct } from '../../types';
 import { KitchyAlert } from '../../services/kitchyAlert';
@@ -248,6 +249,7 @@ export const ManualEntryModal: React.FC<{
               </View>
               <Text style={styles.dateButtonAction}>Cambiar</Text>
             </TouchableOpacity>
+            <ExpiryPhotoButton onDate={setExpiration} testID="manual-expiry-photo" />
             <View style={styles.chipsWrap}>
               {EXPIRATION_PRESETS.map(p => (
                 <TouchableOpacity
