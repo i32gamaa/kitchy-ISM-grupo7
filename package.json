@@ -11,7 +11,8 @@
     "postinstall": "patch-package",
     "adb:reverse": "node scripts/adb-reverse.js",
     "api": "node scripts/run-api.js",
-    "ui:audit": "node scripts/ui-audit.js"
+    "ui:audit": "node scripts/ui-audit.js",
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.11",
