@@ -154,6 +154,47 @@ namespace Kitchy.Tests
             });
         }
 
+        private sealed class SlowFirstHandler : HttpMessageHandler
+        {
+            private readonly string _slowBody;
+            private readonly string _fastBody;
+            public SlowFirstHandler(string slowBody, string fastBody) { _slowBody = slowBody; _fastBody = fastBody; }
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                var slow = request.RequestUri!.AbsoluteUri.Contains("slow-model");
+                if (slow) await Task.Delay(TimeSpan.FromSeconds(20), ct); // no llega a terminar: lo cancela el ganador
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(slow ? _slowBody : _fastBody, Encoding.UTF8, "application/json")
+                };
+            }
+        }
+
+        [Fact]
+        public async Task Gemini_SiElPrimerModeloSeCuelga_GanaElSiguienteEnRelevo()
+        {
+            var slowBody = GeminiBody(("Receta lenta", "Pollo"));
+            var fastBody = GeminiBody(("Receta rápida", "Pollo"));
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Gemini:ApiKey"] = "test-key",
+                    ["Gemini:Models:0"] = "slow-model",
+                    ["Gemini:Models:1"] = "fast-model",
+                    ["Gemini:HedgeSeconds"] = "0.3"
+                })
+                .Build();
+            var service = new GeminiRecipeService(new HttpClient(new SlowFirstHandler(slowBody, fastBody)), config, NullLogger<GeminiRecipeService>.Instance);
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var options = await service.GenerateRecipeOptionsAsync(
+                _houseId, UserId, new List<InventoryItem> { Item(_houseId, "Pollo", 500, "g") });
+            sw.Stop();
+
+            Assert.Equal("Receta rápida", options.Single().Title);
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"Tardó {sw.Elapsed.TotalSeconds:F1}s: no esperó al modelo lento");
+        }
+
         [Fact]
         public async Task Gemini_DescartaRepetidasYLasQueIgnoranLoElegido()
         {

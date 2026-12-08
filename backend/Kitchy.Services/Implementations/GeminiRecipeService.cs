@@ -114,7 +114,8 @@ namespace Kitchy.Services.Implementations
             List<string>? forcedIngredients,
             string? cravingPrompt)
         {
-            var prompt = BuildPrompt(pantryItems, urgentNames, maxOptions, forcedIngredients, cravingPrompt);
+            // Se piden 3 recetas como máximo: cada receta extra añade segundos de espera y 3 bastan para elegir
+            var prompt = BuildPrompt(pantryItems, urgentNames, Math.Min(maxOptions, 3), forcedIngredients, cravingPrompt);
 
             var requestBody = new
             {
@@ -133,73 +134,93 @@ namespace Kitchy.Services.Implementations
                     temperature = 0.8,
                     topK = 40,
                     topP = 0.95,
-                    maxOutputTokens = 4096,
+                    maxOutputTokens = 3000,
                     responseMimeType = "application/json"
                 }
             };
             var requestJson = JsonSerializer.Serialize(requestBody);
 
-            // Se prueban varios modelos en orden: los "lite" responden en ~1-2 s y los modelos grandes se saturan
-            // con frecuencia (503 "alta demanda"), lo que antes hacía caer siempre al generador local.
-            // Generar 3-4 recetas completas con pasos tarda 10-20 s incluso en los modelos "lite": con 15 s por modelo
-            // casi siempre se agotaba el tiempo y se caía al generador local. Se da más margen por intento, se
-            // reintenta una vez ante 503/429 (saturación momentánea) y se limita el total para no colgar la app.
-            var budget = System.Diagnostics.Stopwatch.StartNew();
-            var totalBudget = TimeSpan.FromSeconds(55);
+            // Generar recetas completas con pasos tarda entre 5 y 40 s según la carga de Google, y los modelos «lite»
+            // se saturan a menudo (503). En vez de probarlos uno tras otro (sumando esperas y cayendo al generador
+            // local), se lanzan en «relevo»: si el modelo en curso no responde en HedgeSeconds, o falla, arranca el
+            // siguiente SIN cancelar el anterior; gana el primero que devuelve recetas válidas y se cancela el resto.
+            // El tope total evita colgar la app.
+            var models = ResolveModels().ToList();
+            var hedge = TimeSpan.FromSeconds(
+                double.TryParse(_configuration["Gemini:HedgeSeconds"], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var configuredHedge) && configuredHedge > 0
+                    ? configuredHedge
+                    : 10);
+            using var overall = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(55));
+            var running = new List<Task<List<RecipeDto>?>>();
+            int next = 0;
 
-            foreach (var model in ResolveModels())
+            while (true)
             {
-                for (int attempt = 1; attempt <= 2; attempt++)
+                if (next < models.Count)
                 {
-                    var remaining = totalBudget - budget.Elapsed;
-                    if (remaining < TimeSpan.FromSeconds(5)) return null;
+                    running.Add(CallGeminiModelAsync(models[next++], apiKey, requestJson, overall.Token));
+                }
+                if (running.Count == 0) return null;
 
-                    try
+                var waiting = new List<Task>(running);
+                if (next < models.Count)
+                {
+                    // Pasado este tiempo sin respuesta se lanza el siguiente modelo en paralelo
+                    waiting.Add(Task.Delay(hedge, overall.Token));
+                }
+                await Task.WhenAny(waiting);
+
+                foreach (var finished in running.Where(t => t.IsCompleted).ToList())
+                {
+                    running.Remove(finished);
+                    var recipes = await finished;
+                    if (recipes != null && recipes.Any())
                     {
-                        // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
-                        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseGeminiUrl}/{model}:generateContent");
-                        request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
-                        request.Headers.Add("x-goog-api-key", apiKey);
-
-                        var perAttempt = remaining < TimeSpan.FromSeconds(28) ? remaining : TimeSpan.FromSeconds(28);
-                        using var cts = new System.Threading.CancellationTokenSource(perAttempt);
-                        var response = await _httpClient.SendAsync(request, cts.Token);
-
-                        if (!response.IsSuccessStatusCode)
-                        {
-                            var code = (int)response.StatusCode;
-                            _logger.LogWarning("Gemini {Model} HTTP {StatusCode}: {Reason} (intento {Attempt})", model, code, response.ReasonPhrase, attempt);
-                            // 503/429: suele ser un pico momentáneo, se reintenta el mismo modelo una vez
-                            if ((code == 503 || code == 429) && attempt == 1)
-                            {
-                                await Task.Delay(1200);
-                                continue;
-                            }
-                            break;
-                        }
-
-                        var parsed = ParseGeminiResponse(await response.Content.ReadAsStringAsync());
-                        if (parsed != null && parsed.Any())
-                        {
-                            _logger.LogInformation("Recetas generadas con Gemini ({Model})", model);
-                            return parsed;
-                        }
-                        _logger.LogWarning("Gemini {Model} devolvió una respuesta sin recetas utilizables", model);
-                        break;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        _logger.LogWarning("Gemini {Model}: tiempo de espera agotado", model);
-                        break;
-                    }
-                    catch (HttpRequestException ex)
-                    {
-                        _logger.LogWarning("Gemini {Model}: error de red: {Message}", model, ex.Message);
-                        break;
+                        overall.Cancel(); // el resto de llamadas en vuelo ya no hacen falta
+                        return recipes;
                     }
                 }
-            }
 
+                if (overall.IsCancellationRequested) return null;
+                if (running.Count == 0 && next >= models.Count) return null;
+            }
+        }
+
+        /// <summary>Una llamada a un modelo de Gemini. Devuelve null si falla o se cancela (el relevo prueba otro).</summary>
+        private async Task<List<RecipeDto>?> CallGeminiModelAsync(string model, string apiKey, string requestJson, System.Threading.CancellationToken ct)
+        {
+            try
+            {
+                // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
+                using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseGeminiUrl}/{model}:generateContent");
+                request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
+                request.Headers.Add("x-goog-api-key", apiKey);
+
+                var response = await _httpClient.SendAsync(request, ct);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("Gemini {Model} HTTP {StatusCode}: {Reason}", model, (int)response.StatusCode, response.ReasonPhrase);
+                    return null;
+                }
+
+                var parsed = ParseGeminiResponse(await response.Content.ReadAsStringAsync());
+                if (parsed != null && parsed.Any())
+                {
+                    _logger.LogInformation("Recetas generadas con Gemini ({Model})", model);
+                    return parsed;
+                }
+                _logger.LogWarning("Gemini {Model} devolvió una respuesta sin recetas utilizables", model);
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelada porque otro modelo ya ganó o por el tope total: no es un fallo del modelo
+                _logger.LogInformation("Gemini {Model}: llamada cancelada o fuera de tiempo", model);
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning("Gemini {Model}: error de red: {Message}", model, ex.Message);
+            }
             return null;
         }
 
@@ -244,6 +265,7 @@ namespace Kitchy.Services.Implementations
             sb.AppendLine("REGLAS ESTRICTAS:");
             sb.AppendLine("0. Basa CADA receta en alimentos de la lista de la despensa o en los OBLIGATORIOS. NUNCA uses como base del plato un ingrediente que no esté ahí (por ejemplo, no propongas pasta, arroz, tomate o carne si no aparecen en la lista). Solo se permiten como extras básicos: sal, pimienta, aceite, agua, azúcar, harina y especias. Como mucho 2 ingredientes más que no estén en la lista, y siempre secundarios.");
             sb.AppendLine("0b. Si el usuario indica un antojo o tipo de plato, TODAS las recetas deben corresponder a ese antojo.");
+            sb.AppendLine("0c. Sé conciso: máximo 5 pasos por receta, cada paso de 1 o 2 frases, descripción de una frase.");
             sb.AppendLine("1. Genera opciones creativas y NO repetitivas: cada receta con un plato base y una técnica distintos (sartén, horno, guiso rápido, revuelto, ensalada/salteado). No repitas el mismo plato con otro nombre.");
             sb.AppendLine("2. Si hay alimentos urgentes y no colisionan con el antojo, aprovéchalos en al menos 2 recetas.");
             sb.AppendLine("3. Instrucciones paso a paso claras, pensadas para Modo Cocina Manos Libres con comando de voz.");
