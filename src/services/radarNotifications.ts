@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 const ALERT_CHANNEL_ID = 'kitchy-radar-alerts';
 const SERVICE_CHANNEL_ID = 'kitchy-radar-service';
 const SERVICE_NOTIFICATION_ID = 'kitchy-radar-service';
+const ALERT_NOTIFICATION_ID = 'kitchy-radar-alert';
 
 let foregroundTaskRegistered = false;
 
@@ -54,6 +55,8 @@ export const RadarNotifications = {
     try {
       await ensureChannels(lib.notifee, lib.enums);
       await lib.notifee.displayNotification({
+        // Id fijo: si por cualquier causa se lanzara otro aviso, SUSTITUYE al anterior en vez de apilarse
+        id: ALERT_NOTIFICATION_ID,
         title,
         body,
         data: { openTab: 'list' },

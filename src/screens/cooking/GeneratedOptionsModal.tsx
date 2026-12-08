@@ -11,7 +11,8 @@ import {
 import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Colors, Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
-import { Recipe } from '../../types';
+import { Recipe, RecipeIngredient } from '../../types';
+import { MissingIngredientsRow } from './MissingIngredientsRow';
 import { shared } from './cookingStyles';
 
 /** Modal con las recetas generadas por IA (cocinar ahora / guardar). */
@@ -21,7 +22,8 @@ export const GeneratedOptionsModal: React.FC<{
   options: Recipe[];
   onCookNow: (r: Recipe) => void;
   onSave: (r: Recipe) => void;
-}> = ({ visible, onClose, options, onCookNow, onSave }) => {
+  onAddMissing?: (r: Recipe, ingredients: RecipeIngredient[]) => void;
+}> = ({ visible, onClose, options, onCookNow, onSave, onAddMissing }) => {
   return (
     <Modal
       visible={visible}
@@ -57,8 +59,8 @@ export const GeneratedOptionsModal: React.FC<{
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.aiModalIntroText}>
-              Basado en tu despensa real y priorizando alimentos próximos a
-              caducar:
+              Recetas pensadas con lo que has elegido y con tu despensa. Si falta
+              algo, púlsalo con «+» para añadirlo a la lista de la compra:
             </Text>
 
             {options.map((opt, oIdx) => (
@@ -92,6 +94,10 @@ export const GeneratedOptionsModal: React.FC<{
                       ing.
                     </Text>
                   </View>
+
+                  {onAddMissing ? (
+                    <MissingIngredientsRow recipe={opt} onAdd={onAddMissing} />
+                  ) : null}
 
                   <View style={styles.aiOptionActions}>
                     <TouchableOpacity

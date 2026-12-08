@@ -22,6 +22,7 @@ import { HapticFeedback } from '../../services/haptics';
 import { sanitizeNumber, categorizeProduct } from '../../utils/sanitizer';
 import { getProductImageUrl } from '../../utils/receiptOcrParser';
 import { useKeyboard } from '../../hooks/useKeyboard';
+import { AVAILABLE_CATEGORIES } from '../../utils/categories';
 
 /** Unidades más habituales: el usuario elige con un toque en vez de escribirlas. */
 export const MANUAL_UNITS: Array<{ value: string; label: string }> = [
@@ -55,6 +56,46 @@ export const formatExpirationDate = (date: Date) =>
 export const daysUntil = (date: Date, now = Date.now()) =>
   Math.max(0, Math.round((date.getTime() - now) / DAY_MS));
 
+/** Tope razonable por unidad: 500 g o 750 ml son normales, 500 unidades no. (Antes todo se recortaba a 100.) */
+export const maxQuantityForUnit = (unit: string) =>
+  unit === 'g' || unit === 'ml' ? 10000 : 1000;
+
+/** «1,5» o «1.5» → 1.5. Devuelve null si no es un número. */
+export function parseManualQuantity(raw: string): number | null {
+  const n = Number(String(raw).trim().replace(',', '.'));
+  return Number.isFinite(n) && String(raw).trim() !== '' ? n : null;
+}
+
+export interface ManualFormErrors {
+  name?: string;
+  category?: string;
+  quantity?: string;
+}
+
+/**
+ * Valida el formulario. Pura y exportada para poder probarla. Devuelve un objeto vacío si todo está bien.
+ * Por qué la categoría es obligatoria: si el nombre no se reconoce se quedaba como «Otros Alimentos» sin que el
+ * usuario lo notara; ahora debe elegirla (o aceptar la sugerida) de forma consciente.
+ */
+export function validateManualForm(input: {
+  name: string;
+  quantity: string;
+  unit: string;
+  category: string | null;
+}): ManualFormErrors {
+  const errors: ManualFormErrors = {};
+  if (!input.name.trim()) errors.name = 'Escribe el nombre del alimento.';
+  if (!input.category) errors.category = 'Elige una categoría.';
+  const q = parseManualQuantity(input.quantity);
+  const max = maxQuantityForUnit(input.unit);
+  if (q === null || q <= 0) {
+    errors.quantity = 'Indica una cantidad mayor que 0.';
+  } else if (q > max) {
+    errors.quantity = `La cantidad máxima es ${max}.`;
+  }
+  return errors;
+}
+
 /**
  * Construye el producto detectado a partir del formulario. Pura y exportada para poder probarla.
  * No lleva precio: el alta manual no lo pide (el valor queda a 0 y no cuenta en el total del ticket).
@@ -64,11 +105,20 @@ export function buildManualProduct(input: {
   quantity: string;
   unit: string;
   expiration: Date;
+  /** Categoría elegida por el usuario; si no se indica se deduce del nombre. */
+  category?: string;
 }): DetectedProduct {
-  const { name, category } = categorizeProduct(input.name);
+  const categorized = categorizeProduct(input.name);
+  const name = categorized.name;
+  const category = input.category || categorized.category;
   return {
     name,
-    quantity: sanitizeNumber(input.quantity, 1, 0.1, 100),
+    quantity: sanitizeNumber(
+      parseManualQuantity(input.quantity) ?? input.quantity,
+      1,
+      0.1,
+      maxQuantityForUnit(input.unit),
+    ),
     unit: input.unit,
     unitPrice: 0,
     totalPrice: 0,
@@ -89,6 +139,9 @@ export const ManualEntryModal: React.FC<{
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('ud');
   const [unitTouched, setUnitTouched] = useState(false);
+  const [category, setCategory] = useState<string | null>(null);
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [errors, setErrors] = useState<ManualFormErrors>({});
   const [expiration, setExpiration] = useState<Date>(defaultExpiration());
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [addedCount, setAddedCount] = useState(0);
@@ -99,15 +152,28 @@ export const ManualEntryModal: React.FC<{
     setQuantity('1');
     setUnit('ud');
     setUnitTouched(false);
+    setCategory(null);
+    setCategoryTouched(false);
+    setErrors({});
     setExpiration(defaultExpiration());
   };
 
-  /** Al escribir el nombre se preselecciona la unidad habitual del alimento (leche -> litros...) mientras el usuario no elija otra. */
+  /**
+   * Al escribir el nombre se preseleccionan la unidad y la categoría habituales del alimento (leche -> litros,
+   * Lácteos...) mientras el usuario no elija otras. Si el nombre no se reconoce la categoría queda sin elegir
+   * y hay que escogerla.
+   */
   const handleNameChange = (text: string) => {
     setName(text);
-    if (!unitTouched) {
-      const suggested = categorizeProduct(text).unit;
-      if (MANUAL_UNITS.some(u => u.value === suggested)) setUnit(suggested);
+    if (errors.name) setErrors(e => ({ ...e, name: undefined }));
+    const guess = categorizeProduct(text);
+    if (!unitTouched && MANUAL_UNITS.some(u => u.value === guess.unit)) {
+      setUnit(guess.unit);
+    }
+    if (!categoryTouched) {
+      const known = text.trim() !== '' && guess.category !== 'Otros Alimentos';
+      setCategory(known ? guess.category : null);
+      if (known && errors.category) setErrors(e => ({ ...e, category: undefined }));
     }
   };
 
@@ -120,12 +186,33 @@ export const ManualEntryModal: React.FC<{
 
   /** Añade el producto. Con `keepOpen` el formulario se limpia para introducir otro sin salir. */
   const addProduct = (keepOpen: boolean) => {
-    if (!name.trim()) {
-      KitchyAlert.show('Campo Requerido', 'Introduce el nombre del alimento.');
+    const found = validateManualForm({ name, quantity, unit, category });
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      HapticFeedback.impactAsync();
+      const missing = [
+        found.name && 'el nombre',
+        found.category && 'la categoría',
+        found.quantity && 'una cantidad válida',
+      ].filter(Boolean);
+      KitchyAlert.show(
+        'Faltan datos',
+        `Para añadir el alimento falta ${
+          missing.length > 1
+            ? `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}`
+            : missing[0]
+        }.`,
+      );
       return;
     }
 
-    const product = buildManualProduct({ name, quantity, unit, expiration });
+    const product = buildManualProduct({
+      name,
+      quantity,
+      unit,
+      expiration,
+      category: category ?? undefined,
+    });
 
     HapticFeedback.impactAsync();
     onAdd(product);
@@ -184,6 +271,47 @@ export const ManualEntryModal: React.FC<{
               returnKeyType="next"
               testID="manual-name"
             />
+            {errors.name && (
+              <Text style={styles.errorText} testID="manual-error-name">
+                {errors.name}
+              </Text>
+            )}
+
+            <Text style={styles.fieldLabel}>CATEGORÍA</Text>
+            <View style={styles.chipsWrap}>
+              {AVAILABLE_CATEGORIES.map(cat => {
+                const selected = category === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                    onPress={() => {
+                      HapticFeedback.selectionAsync();
+                      setCategory(cat);
+                      setCategoryTouched(true);
+                      if (errors.category) setErrors(e => ({ ...e, category: undefined }));
+                    }}
+                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    accessibilityLabel={`Categoría ${cat}`}
+                    testID={`manual-category-${cat}`}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        selected && styles.chipTextSelected,
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {errors.category && (
+              <Text style={styles.errorText} testID="manual-error-category">
+                {errors.category}
+              </Text>
+            )}
 
             <Text style={styles.fieldLabel}>CANTIDAD Y UNIDAD</Text>
             <TextInput
@@ -192,9 +320,17 @@ export const ManualEntryModal: React.FC<{
               placeholderTextColor="#6B7280"
               keyboardType="numeric"
               value={quantity}
-              onChangeText={setQuantity}
+              onChangeText={text => {
+                setQuantity(text);
+                if (errors.quantity) setErrors(e => ({ ...e, quantity: undefined }));
+              }}
               testID="manual-quantity"
             />
+            {errors.quantity && (
+              <Text style={styles.errorText} testID="manual-error-quantity">
+                {errors.quantity}
+              </Text>
+            )}
             <View style={styles.chipsWrap}>
               {MANUAL_UNITS.map(u => {
                 const selected = unit === u.value;
@@ -356,6 +492,13 @@ const styles = StyleSheet.create({
     color: Colors.primaryGreen,
     fontSize: 12.5,
     fontWeight: '600',
+  },
+  errorText: {
+    color: '#FFB020',
+    fontSize: 12,
+    marginTop: 4,
+    marginBottom: 6,
+    paddingHorizontal: 4,
   },
   fieldLabel: {
     color: '#9CA3AF',

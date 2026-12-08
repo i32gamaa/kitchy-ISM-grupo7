@@ -82,9 +82,10 @@ namespace Kitchy.Services.Implementations
                 try
                 {
                     var geminiResult = await InvokeGeminiApiAsync(apiKey, pantryItems, urgentNames, clampedOptions, forcedIngredients, cravingPrompt);
-                    if (geminiResult != null && geminiResult.Any())
+                    var accepted = FilterGeminiRecipes(geminiResult, forcedIngredients, clampedOptions);
+                    if (accepted.Any())
                     {
-                        return geminiResult.Select(r => EnrichRecipeDto(r, houseId, currentUserId, pantryItems)).ToList();
+                        return accepted.Select(r => EnrichRecipeDto(r, houseId, currentUserId, pantryItems)).ToList();
                     }
                 }
                 catch (Exception ex)
@@ -187,7 +188,8 @@ namespace Kitchy.Services.Implementations
         {
             var sb = new StringBuilder();
             sb.AppendLine("Eres el Asistente Gastronómico de Inteligencia Artificial de Kitchy.");
-            sb.AppendLine($"Genera exactamente entre 3 y {maxOptions} recetas culinarias realistas, variadas y originales en español basadas en los alimentos disponibles.");
+            sb.AppendLine($"Genera entre 3 y {maxOptions} recetas culinarias realistas, variadas y originales en español basadas en los alimentos disponibles.");
+            sb.AppendLine($"Identificador de variación (úsalo solo para no repetir siempre los mismos platos): {Guid.NewGuid():N}");
             sb.AppendLine();
 
             if (forcedIngredients != null && forcedIngredients.Any())
@@ -216,7 +218,9 @@ namespace Kitchy.Services.Implementations
             }
             sb.AppendLine();
             sb.AppendLine("REGLAS ESTRICTAS:");
-            sb.AppendLine("1. Genera opciones creativas y NO repetitivas. Diferencia estilos de cocinado (sartén, pasta, guiso rápido, revuelto, ensalada/salteado).");
+            sb.AppendLine("0. Basa CADA receta en alimentos de la lista de la despensa o en los OBLIGATORIOS. NUNCA uses como base del plato un ingrediente que no esté ahí (por ejemplo, no propongas pasta, arroz, tomate o carne si no aparecen en la lista). Solo se permiten como extras básicos: sal, pimienta, aceite, agua, azúcar, harina y especias. Como mucho 2 ingredientes más que no estén en la lista, y siempre secundarios.");
+            sb.AppendLine("0b. Si el usuario indica un antojo o tipo de plato, TODAS las recetas deben corresponder a ese antojo.");
+            sb.AppendLine("1. Genera opciones creativas y NO repetitivas: cada receta con un plato base y una técnica distintos (sartén, horno, guiso rápido, revuelto, ensalada/salteado). No repitas el mismo plato con otro nombre.");
             sb.AppendLine("2. Si hay alimentos urgentes y no colisionan con el antojo, aprovéchalos en al menos 2 recetas.");
             sb.AppendLine("3. Instrucciones paso a paso claras, pensadas para Modo Cocina Manos Libres con comando de voz.");
             sb.AppendLine("4. Para cada paso indica 'timeSeconds' y opcionalmente un 'tip' de seguridad alimentaria o técnica culinaria.");
@@ -362,12 +366,19 @@ namespace Kitchy.Services.Implementations
             List<string>? forcedIngredients,
             string? cravingPrompt)
         {
-            var pNames = pantryItems.Select(i => i.Name.ToLowerInvariant()).ToList();
+            var forcedNames = (forcedIngredients ?? new List<string>())
+                .Select(f => f.Trim()).Where(f => !string.IsNullOrEmpty(f)).ToList();
+            var cravingText = (cravingPrompt ?? "").ToLowerInvariant();
+            // Lo que el usuario elige expresamente cuenta como disponible; la despensa, también
+            var pNames = pantryItems.Select(i => i.Name.ToLowerInvariant())
+                .Concat(forcedNames.Select(f => f.ToLowerInvariant())).ToList();
             bool hasPollo = pNames.Any(n => n.Contains("pollo") || n.Contains("pechuga"));
             bool hasHuevos = pNames.Any(n => n.Contains("huevo"));
             bool hasTomate = pNames.Any(n => n.Contains("tomate"));
             bool hasArroz = pNames.Any(n => n.Contains("arroz"));
-            bool hasPasta = pNames.Any(n => n.Contains("pasta") || n.Contains("macarron") || n.Contains("espagueti"));
+            // La pasta solo se propone si la hay o si el usuario la pide explícitamente: antes salía SIEMPRE
+            bool hasPasta = pNames.Any(n => n.Contains("pasta") || n.Contains("macarron") || n.Contains("espagueti"))
+                || cravingText.Contains("pasta") || cravingText.Contains("espagueti") || cravingText.Contains("macarron");
             bool hasLeche = pNames.Any(n => n.Contains("leche"));
             bool hasQueso = pNames.Any(n => n.Contains("queso"));
 
@@ -488,7 +499,7 @@ namespace Kitchy.Services.Implementations
             }
 
             // 1. Receta Estrella: "Pollo con tomate y huevo" (Prototipo Figma / Muestra Captura)
-            if (hasPollo || hasHuevos || hasTomate)
+            if (hasPollo && (hasHuevos || hasTomate))
             {
                 list.Add(new RecipeDto(
                     Id: Guid.NewGuid(),
@@ -524,7 +535,8 @@ namespace Kitchy.Services.Implementations
                 ));
             }
 
-            // 2. Opción de Pasta: "Pasta express con tomate y queso fundido" (Antojos de pasta o carbohidratos)
+            // 2. Opción de Pasta: solo con pasta disponible o pedida
+            if (hasPasta)
             list.Add(new RecipeDto(
                 Id: Guid.NewGuid(),
                 HouseId: houseId,
@@ -558,7 +570,7 @@ namespace Kitchy.Services.Implementations
             ));
 
             // 3. Tortilla Francesa o Española con Queso
-            if (hasHuevos || hasQueso)
+            if (hasHuevos)
             {
                 list.Add(new RecipeDto(
                     Id: Guid.NewGuid(),
@@ -593,7 +605,7 @@ namespace Kitchy.Services.Implementations
             }
 
             // 4. Arroz a la Cubana Express con Tomate y Huevo
-            if (hasArroz || hasTomate || hasHuevos)
+            if (hasArroz && (hasTomate || hasHuevos))
             {
                 list.Add(new RecipeDto(
                     Id: Guid.NewGuid(),
@@ -663,6 +675,12 @@ namespace Kitchy.Services.Implementations
                 ));
             }
 
+            // Si el usuario eligió ingredientes, solo valen platos que usen alguno de ellos
+            if (forcedNames.Count > 0)
+            {
+                list = list.Where(r => r.Ingredients.Any(i => forcedNames.Any(f => NamesOverlap(i.Name, f)))).ToList();
+            }
+
             // Priorización contextual de antojos y alimentos forzados
             if (!string.IsNullOrWhiteSpace(cravingPrompt))
             {
@@ -684,6 +702,95 @@ namespace Kitchy.Services.Implementations
             return list.Take(maxOptions).Select(r => EnrichRecipeDto(r, houseId, currentUserId, pantryItems)).ToList();
         }
 
+        // --- Comparación de nombres y cantidades -------------------------------------------------------------
+        // Por qué por PALABRAS y no con Contains: «pan» está dentro de «panceta» y «leche» dentro de «lechuga», lo que
+        // marcaba como disponible lo que no estaba en la despensa.
+        private static readonly HashSet<string> IgnoredNameWords = new(StringComparer.Ordinal)
+        {
+            "de", "del", "con", "sin", "la", "el", "los", "las", "para", "en", "al",
+            "hacendado", "mercadona", "carrefour", "dia", "lidl", "eroski", "alcampo", "aldi", "pascual", "danone", "nestle",
+            "fresco", "fresca", "natural", "entero", "entera", "casero", "casera", "extra"
+        };
+
+        public static List<string> NameWords(string? value)
+        {
+            var normalized = (value ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(normalized.Length);
+            foreach (var ch in normalized)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+                sb.Append(char.IsLetterOrDigit(ch) ? ch : ' ');
+            }
+            return sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 3 && !IgnoredNameWords.Contains(w))
+                .ToList();
+        }
+
+        private static bool WordsEqual(string a, string b) =>
+            a == b || a + "s" == b || b + "s" == a || a + "es" == b || b + "es" == a;
+
+        // Básicos que se dan por supuestos en casa: no tiene sentido marcarlos como faltantes ni proponer comprarlos
+        private static readonly HashSet<string> StapleWords = new(StringComparer.Ordinal)
+        {
+            "sal", "pimienta", "aceite", "agua", "azucar", "harina", "oregano", "perejil", "pimenton", "comino", "vinagre", "especias", "laurel", "canela", "oliva", "virgen", "girasol", "gruesa", "fina", "negra", "molida"
+        };
+
+        public static bool IsStaple(string? name)
+        {
+            var words = NameWords(name);
+            // «Sal» tiene 3 letras y pasa el filtro de NameWords; se exige que TODAS las palabras sean básicos
+            return words.Count > 0 && words.All(w => StapleWords.Contains(w));
+        }
+
+        public static bool NamesOverlap(string? a, string? b)
+        {
+            var wa = NameWords(a);
+            var wb = NameWords(b);
+            return wa.Any(x => wb.Any(y => WordsEqual(x, y)));
+        }
+
+        private static (decimal Value, string Family) ToBase(decimal quantity, string? rawUnit)
+        {
+            var unit = (rawUnit ?? "").Trim().ToLowerInvariant().Replace(',', '.');
+            var packed = Regex.Match(unit, @"^(\d+(?:\.\d+)?)\s*(kg|g|gr|l|ml|cl)$");
+            if (packed.Success)
+            {
+                var inner = ToBase(decimal.Parse(packed.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), packed.Groups[2].Value);
+                return (inner.Value * quantity, inner.Family);
+            }
+            return unit switch
+            {
+                "g" or "gr" or "gramo" or "gramos" => (quantity, "mass"),
+                "kg" or "kilo" or "kilos" => (quantity * 1000m, "mass"),
+                "ml" => (quantity, "volume"),
+                "cl" => (quantity * 10m, "volume"),
+                "l" or "litro" or "litros" => (quantity * 1000m, "volume"),
+                "" or "ud" or "ud." or "u" or "unidad" or "unidades" or "lata" or "latas" or "paquete" or "paquetes" => (quantity, "count"),
+                _ => (quantity, "other")
+            };
+        }
+
+        /// <summary>
+        /// Descarta lo que la IA devuelve mal: títulos repetidos, recetas sin pasos y, si el usuario eligió ingredientes,
+        /// las que no usan ninguno (antes llegaban igualmente y parecían ignorar lo pedido).
+        /// </summary>
+        private static List<RecipeDto> FilterGeminiRecipes(List<RecipeDto>? recipes, List<string>? forcedIngredients, int max)
+        {
+            if (recipes == null) return new List<RecipeDto>();
+            var forced = (forcedIngredients ?? new List<string>()).Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+            var seen = new HashSet<string>();
+            var result = new List<RecipeDto>();
+            foreach (var r in recipes)
+            {
+                if (r.Ingredients == null || !r.Ingredients.Any() || r.Steps == null || !r.Steps.Any()) continue;
+                if (!seen.Add(string.Join(" ", NameWords(r.Title)))) continue;
+                if (forced.Count > 0 && !r.Ingredients.Any(i => forced.Any(f => NamesOverlap(i.Name, f)))) continue;
+                result.Add(r);
+                if (result.Count >= max) break;
+            }
+            return result;
+        }
+
         private RecipeDto EnrichRecipeDto(RecipeDto dto, Guid houseId, string currentUserId, List<InventoryItem> pantryItems)
         {
             // Calcular disponibilidad de ingredientes
@@ -693,25 +800,57 @@ namespace Kitchy.Services.Implementations
 
             foreach (var req in dto.Ingredients)
             {
-                var lowerReq = req.Name.ToLowerInvariant();
-                var pItem = pantryItems.FirstOrDefault(p =>
-                    p.Name.ToLowerInvariant().Contains(lowerReq) || lowerReq.Contains(p.Name.ToLowerInvariant()));
+                var found = pantryItems.Where(p => NamesOverlap(p.Name, req.Name)).ToList();
 
-                if (pItem != null)
+                if (found.Count > 0)
                 {
-                    bool isUrgent = pItem.UrgencyLevel == ItemUrgency.Red || pItem.UrgencyLevel == ItemUrgency.Amber;
-                    bool hasEnough = pItem.Quantity >= req.Quantity;
-                    var status = !hasEnough ? "Faltante" : (isUrgent ? "Prioritario" : "Disponible");
-                    var deficit = Math.Max(0, req.Quantity - pItem.Quantity);
+                    bool isUrgent = found.Any(p => p.UrgencyLevel == ItemUrgency.Red || p.UrgencyLevel == ItemUrgency.Amber);
+                    var needed = ToBase(req.Quantity, req.Unit);
 
+                    // Se suman solo las existencias en la misma familia de unidad (g con kg, ml con L); si no son
+                    // comparables («2 ud» frente a 150 ml) se da por suficiente en vez de inventar un faltante
+                    decimal comparable = 0;
+                    bool hasComparable = false;
+                    foreach (var p in found)
+                    {
+                        var have = ToBase(p.Quantity, p.Unit);
+                        if (have.Family == needed.Family && needed.Family != "other")
+                        {
+                            comparable += have.Value;
+                            hasComparable = true;
+                        }
+                    }
+
+                    bool hasEnough = !hasComparable || comparable >= needed.Value;
+                    decimal available = req.Quantity;
+                    decimal deficit = 0;
+                    if (hasComparable && needed.Value > 0 && req.Quantity > 0)
+                    {
+                        var ratio = needed.Value / req.Quantity;
+                        available = Math.Round(Math.Min(comparable, needed.Value) / ratio, 2);
+                        deficit = Math.Round(Math.Max(0, needed.Value - comparable) / ratio, 2);
+                    }
+
+                    var status = !hasEnough ? "Faltante" : (isUrgent ? "Prioritario" : "Disponible");
                     if (hasEnough) matched++;
 
                     enrichedIngredients.Add(req with
                     {
                         Status = status,
-                        AvailableQuantity = pItem.Quantity,
+                        AvailableQuantity = available,
                         DeficitQuantity = deficit,
                         IsExpiringSoon = isUrgent
+                    });
+                }
+                else if (IsStaple(req.Name))
+                {
+                    matched++;
+                    enrichedIngredients.Add(req with
+                    {
+                        Status = "Disponible",
+                        AvailableQuantity = req.Quantity,
+                        DeficitQuantity = 0,
+                        IsExpiringSoon = false
                     });
                 }
                 else

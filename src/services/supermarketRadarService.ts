@@ -42,6 +42,14 @@ export class SupermarketRadarService {
   private static isRunning: boolean = false;
   private static cachedPendingCount: number = 0;
   private static cachedActiveHouseId: string | null = null;
+  /** Arranque en curso: evita que dos sincronizaciones seguidas creen DOS vigilantes (cada lectura de GPS dispararía el doble). */
+  private static startInFlight = false;
+  /** Se incrementa en cada parada para que un arranque que estaba esperando permisos no reviva el vigilante después. */
+  private static startGeneration = 0;
+  /** Cola de evaluaciones: las lecturas de GPS llegan en ráfagas y se procesan de una en una. */
+  private static evaluationQueue: Promise<unknown> = Promise.resolve();
+  /** Respaldo en memoria por si AsyncStorage falla al guardar la hora del último aviso (sin él no habría cooldown). */
+  private static memoryAlertTs: number | null = null;
 
   /** Módulo de ubicación nativo (@react-native-community/geolocation); null si no está disponible. */
   private static getGeolocation(): any | null {
@@ -188,26 +196,37 @@ export class SupermarketRadarService {
       const lastAlertTs = await AsyncStorage.getItem(
         STORAGE_LAST_RADAR_ALERT_KEY,
       );
-      if (!lastAlertTs) return false;
+      if (!lastAlertTs) {
+        return this.memoryCooldownActive();
+      }
 
-      const elapsed = Date.now() - parseInt(lastAlertTs, 10);
-      return elapsed < RADAR_COOLDOWN_MS;
+      const parsed = parseInt(lastAlertTs, 10);
+      // Valor corrupto: antes NaN < X era false y el cooldown quedaba desactivado para siempre
+      if (Number.isNaN(parsed)) return this.memoryCooldownActive();
+      return Date.now() - parsed < RADAR_COOLDOWN_MS;
     } catch {
-      return false;
+      return this.memoryCooldownActive();
     }
+  }
+
+  private static memoryCooldownActive(): boolean {
+    return (
+      this.memoryAlertTs !== null &&
+      Date.now() - this.memoryAlertTs < RADAR_COOLDOWN_MS
+    );
   }
 
   /**
    * Guarda el timestamp actual para iniciar el periodo de 1 hora de cooldown anti-spam.
    */
   static async recordAlertTimestamp(): Promise<void> {
+    const now = Date.now();
     try {
-      await AsyncStorage.setItem(
-        STORAGE_LAST_RADAR_ALERT_KEY,
-        Date.now().toString(),
-      );
+      await AsyncStorage.setItem(STORAGE_LAST_RADAR_ALERT_KEY, now.toString());
+      this.memoryAlertTs = null;
     } catch {
-      // Ignorar
+      // Si no se pudo guardar, el cooldown se mantiene al menos mientras la app siga viva
+      this.memoryAlertTs = now;
     }
   }
 
@@ -215,6 +234,7 @@ export class SupermarketRadarService {
    * Resetea el cooldown anti-spam (utilizado en testing y simulación forzada).
    */
   static async resetCooldown(): Promise<void> {
+    this.memoryAlertTs = null;
     try {
       await AsyncStorage.removeItem(STORAGE_LAST_RADAR_ALERT_KEY);
     } catch {
@@ -260,11 +280,25 @@ export class SupermarketRadarService {
       return;
     }
 
-    // Si ya está corriendo, no duplicar el watcher
-    if (this.isRunning) {
+    // Si ya está corriendo (o arrancando), no duplicar el watcher. El cerrojo se toma ANTES de cualquier await:
+    // dos sincronizaciones seguidas pasaban las dos la comprobación y creaban dos vigilantes (avisos por duplicado).
+    if (this.isRunning || this.startInFlight) {
       return;
     }
+    this.startInFlight = true;
+    const generation = this.startGeneration;
+    try {
+      await this.startWatcher(dispatch, generation);
+    } finally {
+      this.startInFlight = false;
+    }
+  }
 
+  /** Pide permisos y arranca el vigilante de ubicación (solo con el cerrojo `startInFlight` tomado). */
+  private static async startWatcher(
+    dispatch: any,
+    generation: number,
+  ): Promise<void> {
     // 4. Permisos: no se molesta al usuario en cada cambio de la lista. Si ya están concedidos se sigue; si no,
     //    se pide como mucho una vez por sesión (los interruptores del perfil/lista piden explícitamente).
     let hasPermission = await this.hasFineLocation();
@@ -274,6 +308,10 @@ export class SupermarketRadarService {
       hasPermission = perms.foregroundGranted;
     }
     if (!hasPermission) {
+      return;
+    }
+    // Si mientras esperábamos el permiso se paró el radar (logout, lista vacía, switch off), no se arranca
+    if (generation !== this.startGeneration) {
       return;
     }
 
@@ -330,6 +368,7 @@ export class SupermarketRadarService {
    * Usado en Logout, al desactivar el switch o al vaciar la lista.
    */
   static stopTracking(): void {
+    this.startGeneration += 1;
     if (this.watchId !== null) {
       try {
         this.getGeolocation()?.clearWatch?.(this.watchId);
@@ -363,7 +402,22 @@ export class SupermarketRadarService {
    * 3. Comprueba el cooldown anti-spam de 1 hora.
    * 4. Dispara la alerta/notificación push interactiva.
    */
-  static async evaluateLocation(
+  static evaluateLocation(
+    coords: Coordinates,
+    pendingCount: number,
+    dispatch: any,
+    options: { bypassCooldown?: boolean } = {},
+  ): Promise<RadarEvaluationResult> {
+    // Una a una: el GPS entrega lecturas en ráfaga y, en paralelo, todas pasaban la comprobación del cooldown
+    // antes de que ninguna anotara la hora del aviso (de ahí las decenas de notificaciones idénticas).
+    const run = this.evaluationQueue.then(() =>
+      this.evaluateLocationExclusive(coords, pendingCount, dispatch, options),
+    );
+    this.evaluationQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private static async evaluateLocationExclusive(
     coords: Coordinates,
     pendingCount: number,
     dispatch: any,

@@ -4,7 +4,8 @@ import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 import { HapticFeedback } from '../../services/haptics';
-import { Recipe } from '../../types';
+import { Recipe, RecipeIngredient } from '../../types';
+import { MissingIngredientsRow } from './MissingIngredientsRow';
 import { shared } from './cookingStyles';
 
 /** Tarjeta de receta del listado (imagen, badges, ingredientes escalados y acciones). */
@@ -17,6 +18,7 @@ export const RecipeCard: React.FC<{
   onShare: (r: Recipe) => void;
   onCheckStock: (r: Recipe) => void;
   onStartHandsFree: (r: Recipe) => void;
+  onAddMissing?: (r: Recipe, ingredients: RecipeIngredient[]) => void;
 }> = ({
   recipe,
   targetPersons,
@@ -26,6 +28,7 @@ export const RecipeCard: React.FC<{
   onShare,
   onCheckStock,
   onStartHandsFree,
+  onAddMissing,
 }) => {
   const hasUrgent = recipe.ingredients.some(
     i => i.isExpiringSoon || i.status === 'Prioritario',
@@ -140,6 +143,12 @@ export const RecipeCard: React.FC<{
           </View>
         </View>
       </TouchableOpacity>
+
+      {onAddMissing ? (
+        <View style={{ paddingHorizontal: 14 }}>
+          <MissingIngredientsRow recipe={recipe} onAdd={onAddMissing} />
+        </View>
+      ) : null}
 
       {/* Barra de Acciones: Favorito, Editar, Compartir, Manos Libres */}
       <View style={styles.cardActionsRow}>

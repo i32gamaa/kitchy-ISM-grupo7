@@ -125,6 +125,15 @@ function createTestStore() {
       availableHouses: [],
       membersInActiveHouse: [],
     },
+    // Despensa vacía: así solo aparece la receta guardada y no las propuestas a partir de la despensa
+    inventory: {
+      items: [],
+      isLoading: false,
+      isOffline: false,
+      filterUrgentOnly: false,
+      selectedPantryItemId: null,
+      confirmedExpirationItemIds: [],
+    },
   };
 
   return configureStore({

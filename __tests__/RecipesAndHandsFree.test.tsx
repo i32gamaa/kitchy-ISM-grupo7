@@ -20,6 +20,7 @@ import recipesReducer, {
 import inventoryReducer from '../src/store/inventorySlice';
 import authReducer from '../src/store/authSlice';
 import hardwareReducer from '../src/store/hardwareSlice';
+import shoppingListReducer from '../src/store/shoppingListSlice';
 import { CookingModeScreen } from '../src/screens/CookingModeScreen';
 import { HandsFreeCookingScreen } from '../src/screens/HandsFreeCookingScreen';
 import { Recipe, RecipeIngredient, InventoryItem } from '../src/types';
@@ -35,6 +36,7 @@ describe('⚡ Módulo Inteligente de Gastronomía, Algoritmo Delta y Modo Manos 
         inventory: inventoryReducer,
         auth: authReducer,
         hardware: hardwareReducer,
+        shoppingList: shoppingListReducer,
       },
     });
   });
@@ -419,8 +421,8 @@ describe('⚡ Módulo Inteligente de Gastronomía, Algoritmo Delta y Modo Manos 
       const tacoRecipe = recipes.find((r: any) => r.title.toLowerCase().includes('tacos'));
       expect(tacoRecipe).toBeDefined();
       expect(tacoRecipe.title).toContain('Tacos crujientes de taquitos de jamón');
-      expect(tacoRecipe.ingredients.some((i: any) => i.name.includes('Jamon'))).toBe(true);
-      expect(tacoRecipe.ingredients.some((i: any) => i.name.includes('Queso'))).toBe(true);
+      expect(tacoRecipe.ingredients.some((i: any) => /jam[oó]n/i.test(i.name))).toBe(true);
+      expect(tacoRecipe.ingredients.some((i: any) => /queso/i.test(i.name))).toBe(true);
 
       // Todas las recetas devueltas deben tener IDs únicos
       const ids = recipes.map((r: any) => r.id);

@@ -20,19 +20,9 @@ import { formatPantryQuantity } from '../utils/quantityFormatter';
 import { CalendarPickerModal } from './CalendarPickerModal';
 import { ExpiryPhotoButton } from './ExpiryPhotoButton';
 import { getProductImageUrl } from '../utils/receiptOcrParser';
+import { AVAILABLE_CATEGORIES } from '../utils/categories';
 
-export const AVAILABLE_CATEGORIES = [
-  'Carne',
-  'Pescado',
-  'Lácteos y Huevos',
-  'Frutas y Verduras',
-  'Bebidas',
-  'Despensa y Conservas',
-  'Limpieza y Hogar',
-  'Refrigerados',
-  'Congelados',
-  'Otros Alimentos',
-] as const;
+export { AVAILABLE_CATEGORIES };
 
 interface ProductDetailSheetProps {
   visible: boolean;

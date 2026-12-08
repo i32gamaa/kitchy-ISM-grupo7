@@ -192,3 +192,95 @@ describe('Entrada manual del escáner', () => {
     spy.mockRestore();
   });
 });
+
+describe('Alta manual: categoría y validación', () => {
+  const mount = (onAdd = jest.fn()) => {
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      r = ReactTestRenderer.create(
+        <ManualEntryModal visible onClose={jest.fn()} onAdd={onAdd} />,
+      );
+    });
+    return { r, onAdd };
+  };
+  const present = (r: ReactTestRenderer.ReactTestRenderer, id: string) =>
+    r.root.findAll(n => n.props.testID === id).length > 0;
+
+  it('ofrece todas las categorías de la despensa', () => {
+    const { r } = mount();
+    const { AVAILABLE_CATEGORIES } = require('../src/utils/categories');
+    AVAILABLE_CATEGORIES.forEach((c: string) =>
+      expect(present(r, `manual-category-${c}`)).toBe(true),
+    );
+  });
+
+  it('preselecciona la categoría de un alimento conocido y deja elegir otra', () => {
+    const onAdd = jest.fn();
+    const { r } = mount(onAdd);
+    act(() => find(r, 'manual-name').props.onChangeText('Leche'));
+    act(() => find(r, 'manual-category-Bebidas').props.onPress());
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd.mock.calls[0][0].category).toBe('Bebidas');
+  });
+
+  it('un nombre desconocido NO se guarda sin categoría y avisa', () => {
+    const alert = jest.spyOn(KitchyAlert, 'show').mockImplementation(() => {});
+    const onAdd = jest.fn();
+    const { r } = mount(onAdd);
+    act(() => find(r, 'manual-name').props.onChangeText('Zorrolandia'));
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(present(r, 'manual-error-category')).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Faltan datos', expect.stringContaining('la categoría'));
+    // al elegirla, el aviso desaparece y ya se puede añadir
+    act(() => find(r, 'manual-category-Otros Alimentos').props.onPress());
+    expect(present(r, 'manual-error-category')).toBe(false);
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
+  it('sin nombre no añade y marca el campo', () => {
+    const alert = jest.spyOn(KitchyAlert, 'show').mockImplementation(() => {});
+    const { r, onAdd } = mount();
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(present(r, 'manual-error-name')).toBe(true);
+    expect(present(r, 'manual-error-category')).toBe(true);
+    alert.mockRestore();
+  });
+
+  it('una cantidad vacía o 0 no se acepta', () => {
+    const alert = jest.spyOn(KitchyAlert, 'show').mockImplementation(() => {});
+    const { r, onAdd } = mount();
+    act(() => find(r, 'manual-name').props.onChangeText('Pan'));
+    act(() => find(r, 'manual-quantity').props.onChangeText(''));
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(present(r, 'manual-error-quantity')).toBe(true);
+    act(() => find(r, 'manual-quantity').props.onChangeText('0'));
+    act(() => find(r, 'manual-add').props.onPress());
+    expect(onAdd).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('500 g ya no se recorta a 100', () => {
+    const p = buildManualProduct({
+      name: 'Harina',
+      quantity: '500',
+      unit: 'g',
+      expiration: new Date(Date.now() + 86400000),
+    });
+    expect(p.quantity).toBe(500);
+  });
+
+  it('acepta la coma decimal', () => {
+    const p = buildManualProduct({
+      name: 'Aceite',
+      quantity: '1,5',
+      unit: 'l',
+      expiration: new Date(Date.now() + 86400000),
+    });
+    expect(p.quantity).toBe(1.5);
+  });
+});

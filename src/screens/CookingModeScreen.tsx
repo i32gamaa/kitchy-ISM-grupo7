@@ -14,7 +14,9 @@ import {
   setDeltaModalVisible,
   clearRecipeDetail,
 } from '../store/recipesSlice';
-import { Recipe } from '../types';
+import { Recipe, RecipeIngredient } from '../types';
+import { suggestFromPantry } from '../utils/recipeEngine';
+import { useAddMissingToList } from './cooking/useAddMissingToList';
 import { HandsFreeCookingScreen } from './HandsFreeCookingScreen';
 import { RecipeDeltaModal } from '../components/RecipeDeltaModal';
 import { VectorIcon } from '../components/VectorIcon';
@@ -50,6 +52,7 @@ export const CookingModeScreen: React.FC = () => {
   const auth = useAppSelector(state => state.auth);
   const houseId =
     auth.activeHouse?.id || 'a0000000-0000-0000-0000-000000000001';
+  const addMissingToList = useAddMissingToList();
 
   // Si el modo manos libres está activo, renderizar directamente la vista de cocina
   const isHandsFreeActive = recipesState.isHandsFreeActive;
@@ -84,19 +87,38 @@ export const CookingModeScreen: React.FC = () => {
     const loadRecipes = async () => {
       try {
         const loaded = await RecipeService.getRecipes(houseId);
-        if (loaded && loaded.length > 0) {
-          // Mantener o fusionar recetas
-        }
+        // Se fusionan las recetas guardadas del hogar (addRecipe evita duplicados por id o título)
+        (loaded || [])
+          .filter(r => !isSeedRecipe(r))
+          .forEach(r => dispatch(addRecipe(r)));
       } catch {
         // Fallback local
       }
     };
     loadRecipes();
-  }, [houseId]);
+  }, [houseId, dispatch]);
+
+  const targetPersons = recipesState.servingsMultiplier || 2;
+
+  // Recetas propuestas con lo que hay en la despensa (3-5), con los ingredientes que faltan marcados
+  const pantrySuggestions = useMemo(
+    () => suggestFromPantry(inventoryItems, { servings: targetPersons }),
+    [inventoryItems, targetPersons],
+  );
+
+  // Las recetas de ejemplo que traía la app ya no se muestran: solo las guardadas por el hogar + las de la despensa
+  const savedRecipes = useMemo(
+    () => recipesState.recipes.filter(r => !isSeedRecipe(r)),
+    [recipesState.recipes],
+  );
+  const allRecipes = useMemo(() => {
+    const savedIds = new Set(savedRecipes.map(r => r.id));
+    return [...pantrySuggestions.filter(r => !savedIds.has(r.id)), ...savedRecipes];
+  }, [pantrySuggestions, savedRecipes]);
 
   // Filtrado de recetas
   const filteredRecipes = useMemo(() => {
-    return recipesState.recipes.filter(recipe => {
+    return allRecipes.filter(recipe => {
       if (recipesState.activeFilter === 'available') {
         return (recipe.pantryMatchPercentage ?? 100) >= 80;
       }
@@ -113,7 +135,7 @@ export const CookingModeScreen: React.FC = () => {
       }
       return true;
     });
-  }, [recipesState.recipes, recipesState.activeFilter]);
+  }, [allRecipes, recipesState.activeFilter]);
 
   // Agrupar alimentos de la despensa por nombre normalizado para evitar chips duplicados en el selector
   const uniquePantryIngredients = useMemo(() => {
@@ -227,8 +249,16 @@ export const CookingModeScreen: React.FC = () => {
 
   const handleToggleFavorite = (recipe: Recipe) => {
     HapticFeedback.selectionAsync();
+    // Una receta propuesta desde la despensa aún no está en el recetario: se guarda ya como favorita
+    if (!recipesState.recipes.some(r => r.id === recipe.id)) {
+      dispatch(addRecipe({ ...recipe, isFavorite: true }));
+      return;
+    }
     dispatch(toggleFavorite(recipe.id));
   };
+
+  const handleAddMissing = (recipe: Recipe, ingredients: RecipeIngredient[]) =>
+    addMissingToList(recipe, ingredients, targetPersons);
 
   const handleCheckStock = (recipe: Recipe) => {
     HapticFeedback.selectionAsync();
@@ -292,8 +322,6 @@ export const CookingModeScreen: React.FC = () => {
     );
   }
 
-  const targetPersons = recipesState.servingsMultiplier || 2;
-
   return (
     <View style={styles.container}>
       <CookingHeader
@@ -315,15 +343,24 @@ export const CookingModeScreen: React.FC = () => {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {pantrySuggestions.length > 0 && (
+          <Text style={styles.sectionHint}>
+            Recetas con lo que tienes en la despensa. Si falta algo, pulsa «+»
+            para añadirlo a la lista de la compra.
+          </Text>
+        )}
         {filteredRecipes.length === 0 ? (
           <View style={styles.emptyStateCard}>
             <VectorIcon name="restaurant" size={36} color="#6B7280" />
             <Text style={styles.emptyStateTitle}>
-              No hay recetas con este filtro
+              {allRecipes.length === 0
+                ? 'Tu despensa está vacía'
+                : 'No hay recetas con este filtro'}
             </Text>
             <Text style={styles.emptyStateSubText}>
-              Pulsa "Generar con IA (Despensa)" para obtener recetas automáticas
-              con tus alimentos.
+              {allRecipes.length === 0
+                ? 'Añade alimentos a la despensa y aquí aparecerán recetas pensadas con ellos.'
+                : 'Prueba con otro filtro o pulsa "Generar con IA" para crear recetas con los alimentos que elijas.'}
             </Text>
           </View>
         ) : (
@@ -350,6 +387,7 @@ export const CookingModeScreen: React.FC = () => {
                   onShare={handleShareToChat}
                   onCheckStock={handleCheckStock}
                   onStartHandsFree={handleStartHandsFree}
+                  onAddMissing={handleAddMissing}
                 />
               </View>
             ))}
@@ -382,6 +420,7 @@ export const CookingModeScreen: React.FC = () => {
           handleStartHandsFree(opt);
         }}
         onSave={handleSaveGenerated}
+        onAddMissing={handleAddMissing}
       />
 
       <RecipeDetailModal
@@ -400,6 +439,7 @@ export const CookingModeScreen: React.FC = () => {
           setSelectedDetailRecipe(null);
           editor.openEdit(r);
         }}
+        onAddMissing={handleAddMissing}
       />
 
       {/* Modal de Conciliación Delta */}
@@ -408,7 +448,17 @@ export const CookingModeScreen: React.FC = () => {
   );
 };
 
+/** Las recetas de ejemplo (ids d0000000-…) venían con la app y no tenían que ver con la despensa del hogar. */
+const isSeedRecipe = (r: Recipe) => String(r.id || '').startsWith('d0000000-');
+
 const styles = StyleSheet.create({
+  sectionHint: {
+    color: '#9CA3AF',
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontFamily: Typography.family,
+    marginBottom: 14,
+  },
   container: {
     flex: 1,
     backgroundColor: '#0A0A0C',

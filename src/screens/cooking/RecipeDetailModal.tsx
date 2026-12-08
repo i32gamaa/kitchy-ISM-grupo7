@@ -11,7 +11,7 @@ import {
 import { resolveRecipeImage } from '../../utils/recipeImage';
 import { Typography } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
-import { Recipe } from '../../types';
+import { Recipe, RecipeIngredient } from '../../types';
 import { shared } from './cookingStyles';
 
 /** Modal de detalle completo de una receta (métricas, ingredientes escalados, pasos y acciones). */
@@ -22,7 +22,16 @@ export const RecipeDetailModal: React.FC<{
   onCook: (r: Recipe) => void;
   onShare: (r: Recipe) => void;
   onEdit: (r: Recipe) => void;
-}> = ({ recipe, targetPersons, onClose, onCook, onShare, onEdit }) => {
+  onAddMissing?: (r: Recipe, ingredients: RecipeIngredient[]) => void;
+}> = ({
+  recipe,
+  targetPersons,
+  onClose,
+  onCook,
+  onShare,
+  onEdit,
+  onAddMissing,
+}) => {
   return (
     <Modal
       visible={!!recipe}
@@ -153,11 +162,42 @@ export const RecipeDetailModal: React.FC<{
                               {isAvailable ? 'Disponible' : 'Faltante'}
                             </Text>
                           </View>
+                          {!isAvailable && onAddMissing ? (
+                            <TouchableOpacity
+                              style={styles.detailIngAddButton}
+                              onPress={() => onAddMissing(recipe, [ing])}
+                              activeOpacity={0.8}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              accessibilityLabel={`Añadir ${ing.name} a la lista de la compra`}
+                              testID={`btn-detail-add-missing-${idx}`}
+                            >
+                              <Text style={styles.detailIngAddButtonText}>+</Text>
+                            </TouchableOpacity>
+                          ) : null}
                         </View>
                       );
                     })}
                   </View>
                 </View>
+
+                {onAddMissing &&
+                recipe.ingredients.some(i => i.status === 'Faltante') ? (
+                  <TouchableOpacity
+                    style={styles.detailAddAllButton}
+                    onPress={() =>
+                      onAddMissing(
+                        recipe,
+                        recipe.ingredients.filter(i => i.status === 'Faltante'),
+                      )
+                    }
+                    activeOpacity={0.85}
+                    testID="btn-detail-add-all-missing"
+                  >
+                    <Text style={styles.detailAddAllButtonText}>
+                      + Añadir lo que falta a la lista de la compra
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
 
                 {/* Sección Pasos de Elaboración */}
                 <View style={styles.detailSection}>
@@ -256,6 +296,36 @@ export const RecipeDetailModal: React.FC<{
 };
 
 const styles = StyleSheet.create({
+  detailIngAddButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#00E676',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  detailIngAddButtonText: {
+    color: '#000000',
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 20,
+  },
+  detailAddAllButton: {
+    marginTop: 4,
+    marginBottom: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.4)',
+  },
+  detailAddAllButtonText: {
+    color: '#00E676',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
   detailModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.85)',
