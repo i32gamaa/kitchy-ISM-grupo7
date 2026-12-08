@@ -23,7 +23,17 @@ export const GeneratedOptionsModal: React.FC<{
   onCookNow: (r: Recipe) => void;
   onSave: (r: Recipe) => void;
   onAddMissing?: (r: Recipe, ingredients: RecipeIngredient[]) => void;
-}> = ({ visible, onClose, options, onCookNow, onSave, onAddMissing }) => {
+  /** Indica si la receta ya está en el recetario: el botón pasa a «Guardado» para que el usuario lo sepa. */
+  isSaved?: (r: Recipe) => boolean;
+}> = ({
+  visible,
+  onClose,
+  options,
+  onCookNow,
+  onSave,
+  onAddMissing,
+  isSaved,
+}) => {
   return (
     <Modal
       visible={visible}
@@ -113,12 +123,28 @@ export const GeneratedOptionsModal: React.FC<{
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.aiOptionSaveButton}
+                      style={[
+                        styles.aiOptionSaveButton,
+                        isSaved?.(opt) && styles.aiOptionSavedButton,
+                      ]}
                       onPress={() => {
                         onSave(opt);
                       }}
+                      accessibilityLabel={
+                        isSaved?.(opt)
+                          ? `${opt.title} ya está guardada en tu recetario`
+                          : `Guardar ${opt.title} en tu recetario`
+                      }
+                      testID={`btn-save-generated-${oIdx}`}
                     >
-                      <Text style={styles.aiOptionSaveButtonText}>Guardar</Text>
+                      <Text
+                        style={[
+                          styles.aiOptionSaveButtonText,
+                          isSaved?.(opt) && styles.aiOptionSavedButtonText,
+                        ]}
+                      >
+                        {isSaved?.(opt) ? '✓ Guardado' : 'Guardar'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -197,6 +223,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
+  },
+  aiOptionSavedButton: {
+    backgroundColor: 'rgba(0, 230, 118, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.45)',
+  },
+  aiOptionSavedButtonText: {
+    color: '#00E676',
   },
   aiOptionSaveButtonText: {
     color: '#FFFFFF',

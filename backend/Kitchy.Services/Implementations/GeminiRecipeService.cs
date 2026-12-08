@@ -38,7 +38,8 @@ namespace Kitchy.Services.Implementations
         {
             "gemini-flash-lite-latest",
             "gemini-3.1-flash-lite",
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash-lite"
         };
         private const string BaseGeminiUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -140,39 +141,62 @@ namespace Kitchy.Services.Implementations
 
             // Se prueban varios modelos en orden: los "lite" responden en ~1-2 s y los modelos grandes se saturan
             // con frecuencia (503 "alta demanda"), lo que antes hacía caer siempre al generador local.
+            // Generar 3-4 recetas completas con pasos tarda 10-20 s incluso en los modelos "lite": con 15 s por modelo
+            // casi siempre se agotaba el tiempo y se caía al generador local. Se da más margen por intento, se
+            // reintenta una vez ante 503/429 (saturación momentánea) y se limita el total para no colgar la app.
+            var budget = System.Diagnostics.Stopwatch.StartNew();
+            var totalBudget = TimeSpan.FromSeconds(55);
+
             foreach (var model in ResolveModels())
             {
-                try
+                for (int attempt = 1; attempt <= 2; attempt++)
                 {
-                    // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
-                    using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseGeminiUrl}/{model}:generateContent");
-                    request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
-                    request.Headers.Add("x-goog-api-key", apiKey);
+                    var remaining = totalBudget - budget.Elapsed;
+                    if (remaining < TimeSpan.FromSeconds(5)) return null;
 
-                    using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
-                    var response = await _httpClient.SendAsync(request, cts.Token);
-
-                    if (!response.IsSuccessStatusCode)
+                    try
                     {
-                        _logger.LogWarning("Gemini {Model} HTTP {StatusCode}: {Reason}", model, (int)response.StatusCode, response.ReasonPhrase);
-                        continue;
-                    }
+                        // La clave viaja solo en cabecera: en la URL acabaría en logs y trazas
+                        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseGeminiUrl}/{model}:generateContent");
+                        request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
+                        request.Headers.Add("x-goog-api-key", apiKey);
 
-                    var parsed = ParseGeminiResponse(await response.Content.ReadAsStringAsync());
-                    if (parsed != null && parsed.Any())
-                    {
-                        _logger.LogInformation("Recetas generadas con Gemini ({Model})", model);
-                        return parsed;
+                        var perAttempt = remaining < TimeSpan.FromSeconds(28) ? remaining : TimeSpan.FromSeconds(28);
+                        using var cts = new System.Threading.CancellationTokenSource(perAttempt);
+                        var response = await _httpClient.SendAsync(request, cts.Token);
+
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var code = (int)response.StatusCode;
+                            _logger.LogWarning("Gemini {Model} HTTP {StatusCode}: {Reason} (intento {Attempt})", model, code, response.ReasonPhrase, attempt);
+                            // 503/429: suele ser un pico momentáneo, se reintenta el mismo modelo una vez
+                            if ((code == 503 || code == 429) && attempt == 1)
+                            {
+                                await Task.Delay(1200);
+                                continue;
+                            }
+                            break;
+                        }
+
+                        var parsed = ParseGeminiResponse(await response.Content.ReadAsStringAsync());
+                        if (parsed != null && parsed.Any())
+                        {
+                            _logger.LogInformation("Recetas generadas con Gemini ({Model})", model);
+                            return parsed;
+                        }
+                        _logger.LogWarning("Gemini {Model} devolvió una respuesta sin recetas utilizables", model);
+                        break;
                     }
-                    _logger.LogWarning("Gemini {Model} devolvió una respuesta sin recetas utilizables", model);
-                }
-                catch (OperationCanceledException)
-                {
-                    _logger.LogWarning("Gemini {Model}: tiempo de espera agotado", model);
-                }
-                catch (HttpRequestException ex)
-                {
-                    _logger.LogWarning("Gemini {Model}: error de red: {Message}", model, ex.Message);
+                    catch (OperationCanceledException)
+                    {
+                        _logger.LogWarning("Gemini {Model}: tiempo de espera agotado", model);
+                        break;
+                    }
+                    catch (HttpRequestException ex)
+                    {
+                        _logger.LogWarning("Gemini {Model}: error de red: {Message}", model, ex.Message);
+                        break;
+                    }
                 }
             }
 

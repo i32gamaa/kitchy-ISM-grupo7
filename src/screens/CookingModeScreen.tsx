@@ -238,7 +238,19 @@ export const CookingModeScreen: React.FC = () => {
   };
 
   // Guardar en el recetario una opción generada con IA
+  // ¿Ya está en el recetario? (mismo id o mismo título: addRecipe también evita duplicados por título)
+  const isRecipeSaved = (r: Recipe) => {
+    const title = r.title.trim().toLowerCase();
+    return recipesState.recipes.some(
+      s => s.id === r.id || s.title.trim().toLowerCase() === title,
+    );
+  };
+
   const handleSaveGenerated = (opt: Recipe) => {
+    if (isRecipeSaved(opt)) {
+      KitchyAlert.show('Ya guardada', `"${opt.title}" ya está en tu recetario.`);
+      return;
+    }
     dispatch(addRecipe(opt));
     RecipeService.createRecipe(houseId, opt).catch(() => {});
     KitchyAlert.show(
@@ -421,6 +433,7 @@ export const CookingModeScreen: React.FC = () => {
         }}
         onSave={handleSaveGenerated}
         onAddMissing={handleAddMissing}
+        isSaved={isRecipeSaved}
       />
 
       <RecipeDetailModal
