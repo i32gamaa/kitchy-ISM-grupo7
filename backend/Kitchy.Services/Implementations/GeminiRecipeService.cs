@@ -39,7 +39,9 @@ namespace Kitchy.Services.Implementations
             "gemini-flash-lite-latest",
             "gemini-3.1-flash-lite",
             "gemini-3.5-flash-lite",
-            "gemini-2.5-flash-lite"
+            // Reserva más lenta pero menos saturada: el relevo solo llega aquí si los "lite" devuelven 503
+            "gemini-flash-latest",
+            "gemini-2.5-flash"
         };
         private const string BaseGeminiUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
