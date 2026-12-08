@@ -1,7 +1,7 @@
 import { API_BASE_URL } from './api';
 
 // Debe coincidir con versionCode de android/app/build.gradle (lo vigila un test). Se sube en cada versión nueva.
-export const APP_VERSION_CODE = 6;
+export const APP_VERSION_CODE = 7;
 
 export interface AppVersionInfo {
   latestVersionCode: number;
