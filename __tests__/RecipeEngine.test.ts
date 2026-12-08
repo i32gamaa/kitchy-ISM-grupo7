@@ -107,3 +107,62 @@ describe('recipeEngine · generación por petición', () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 });
+
+describe('Motor Delta: conversión de unidades', () => {
+  const { computeRecipeDelta, reannotateRecipe } = require('../src/utils/recipeEngine');
+  const recipe = (ings: any[]): any => ({ id: 'r', title: 't', ingredients: ings, steps: [], servings: 2 });
+
+  it('1 kg de pavo cubre 200 g (antes se leía como 1 g)', () => {
+    const rows = computeRecipeDelta(recipe([{ name: 'Pechuga de pavo', quantity: 200, unit: 'g' }]), [
+      { name: 'Pechuga de pavo', quantity: 1, unit: 'kg' },
+    ]);
+    expect(rows[0].isMissing).toBe(false);
+    expect(rows[0].deficitQuantity).toBe(0);
+  });
+
+  it('déficit parcial en la unidad de la receta', () => {
+    const rows = computeRecipeDelta(recipe([{ name: 'Pechuga de pavo', quantity: 800, unit: 'g' }]), [
+      { name: 'Pechuga de pavo', quantity: 0.5, unit: 'kg' },
+    ]);
+    expect(rows[0].isMissing).toBe(true);
+    expect(rows[0].availableQuantity).toBe(500);
+    expect(rows[0].deficitQuantity).toBe(300);
+  });
+
+  it('si la receta pide kg, el déficit sale en kg y no en gramos', () => {
+    const rows = computeRecipeDelta(recipe([{ name: 'Pollo', quantity: 1, unit: 'kg' }]), [
+      { name: 'Pollo', quantity: 400, unit: 'g' },
+    ]);
+    expect(rows[0].deficitQuantity).toBeCloseTo(0.6, 5);
+    expect(rows[0].availableQuantity).toBeCloseTo(0.4, 5);
+  });
+
+  it('litros contra mililitros y leche no es lechuga', () => {
+    const ok = computeRecipeDelta(recipe([{ name: 'Leche', quantity: 250, unit: 'ml' }]), [{ name: 'Leche entera', quantity: 1, unit: 'L' }]);
+    expect(ok[0].isMissing).toBe(false);
+    const no = computeRecipeDelta(recipe([{ name: 'Leche', quantity: 250, unit: 'ml' }]), [{ name: 'Lechuga', quantity: 1, unit: 'ud' }]);
+    expect(no[0].isMissing).toBe(true);
+  });
+
+  it('sal y aceite no son faltantes; sin existencias es faltante completo', () => {
+    const rows = computeRecipeDelta(recipe([{ name: 'Aceite de oliva', quantity: 15, unit: 'ml' }, { name: 'Tomate', quantity: 2, unit: 'ud' }]), []);
+    expect(rows[0].isMissing).toBe(false);
+    expect(rows[1].isMissing).toBe(true);
+    expect(rows[1].deficitQuantity).toBe(2);
+  });
+
+  it('las recetas del catálogo no piden 1,5 dientes: se redondea hacia arriba', () => {
+    const { suggestFromPantry } = require('../src/utils/recipeEngine');
+    const all = suggestFromPantry([{ name: 'Pechuga de pollo', quantity: 1, unit: 'kg' }], { servings: 1, min: 3, max: 5 });
+    all.forEach((r: any) =>
+      r.ingredients
+        .filter((i: any) => !['g', 'ml'].includes(i.unit))
+        .forEach((i: any) => expect(Number.isInteger(i.quantity)).toBe(true)),
+    );
+  });
+
+  it('reannotateRecipe también devuelve déficit en la unidad de la receta', () => {
+    const r = reannotateRecipe(recipe([{ name: 'Pollo', quantity: 1, unit: 'kg' }]), [{ name: 'Pollo', quantity: 400, unit: 'g' }]);
+    expect(r.ingredients[0].deficitQuantity).toBeCloseTo(0.6, 5);
+  });
+});

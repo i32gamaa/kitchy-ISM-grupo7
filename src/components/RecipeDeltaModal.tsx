@@ -13,6 +13,7 @@ import { useAppDispatch, useAppSelector } from '../store';
 import { setDeltaModalVisible } from '../store/recipesSlice';
 import { ShoppingListSync } from '../services/shoppingListSync';
 import { ShoppingItem } from '../types';
+import { computeRecipeDelta } from '../utils/recipeEngine';
 import { VectorIcon } from './VectorIcon';
 import { KitchyAlert } from '../services/kitchyAlert';
 
@@ -24,27 +25,8 @@ export const RecipeDeltaModal: React.FC = () => {
   const activeHouse = useAppSelector((state) => state.auth.activeHouse);
   const userId = useAppSelector((state) => state.auth.userId);
 
-  // Compute Delta on the fly
-  const deltaCalculation = activeRecipe.ingredients.map((required) => {
-    const matching = inventoryItems.filter(
-      (inv) =>
-        inv.name.toLowerCase().includes(required.name.toLowerCase()) ||
-        required.name.toLowerCase().includes(inv.name.toLowerCase())
-    );
-
-    const available = matching.reduce((sum, item) => sum + item.quantity, 0);
-    const deficit = Math.max(0, required.quantity - available);
-    const isMissing = deficit > 0;
-
-    return {
-      name: required.name,
-      requiredQuantity: required.quantity,
-      availableQuantity: available,
-      deficitQuantity: deficit,
-      unit: required.unit,
-      isMissing,
-    };
-  });
+  // Se calcula al vuelo con conversión de unidades (kg/g, L/ml) y comparando por palabras
+  const deltaCalculation = computeRecipeDelta(activeRecipe, inventoryItems);
 
   const missingItems = deltaCalculation.filter((d) => d.isMissing);
 

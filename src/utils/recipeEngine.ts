@@ -59,11 +59,13 @@ function availabilityFor(
   if (!hasComparable) {
     return { found: true, available: required, deficit: 0, urgent };
   }
-  const deficit = Math.max(0, needed.value - comparable);
+  const deficitBase = Math.max(0, needed.value - comparable);
+  // Se devuelve en la unidad de la RECETA (no en gramos/ml): si pide 0,5 kg y faltan 300 g, el déficit es 0,3 kg
+  const perUnit = required > 0 ? needed.value / required : 1;
   return {
     found: true,
-    available: Math.min(comparable, needed.value),
-    deficit,
+    available: Math.min(comparable, needed.value) / perUnit,
+    deficit: deficitBase / perUnit,
     urgent,
   };
 }
@@ -80,7 +82,13 @@ export function annotateCatalogRecipe(
   const missing: RecipeIngredient[] = [];
 
   const ingredients: RecipeIngredient[] = cat.ingredients.map(ing => {
-    const quantity = Math.round(ing.quantity * scale * 100) / 100;
+    const scaled = ing.quantity * scale;
+    // Dientes, unidades, latas…: no se compra «1,5 dientes»; solo gramos y mililitros admiten decimales
+    const family = toBaseQuantity(1, ing.unit).family;
+    const quantity =
+      family === 'mass' || family === 'volume'
+        ? Math.round(scaled * 100) / 100
+        : Math.max(1, Math.ceil(scaled - 1e-9));
     const a = availability(ing, quantity, pantry);
     if (a.found) matched += 1;
     if (a.found && a.urgent) urgentCount += 1;
@@ -355,4 +363,44 @@ export function generateForRequest(
     }
   }
   return results.slice(0, max);
+}
+
+export interface DeltaRow {
+  name: string;
+  requiredQuantity: number;
+  availableQuantity: number;
+  deficitQuantity: number;
+  unit: string;
+  isMissing: boolean;
+}
+
+/**
+ * Comparativa receta/despensa para el Motor Delta. Compara por palabras y CONVIRTIENDO unidades (1 kg de pavo cubre
+ * 200 g); antes se sumaban cantidades sin mirar la unidad y 1 kg aparecía como «1 g». Sal, aceite y similares no
+ * cuentan como faltantes.
+ */
+export function computeRecipeDelta(recipe: Recipe, pantry: PantryLike[]): DeltaRow[] {
+  return (recipe.ingredients || []).map(ing => {
+    if (isStaple(ing.name)) {
+      return {
+        name: ing.name,
+        requiredQuantity: ing.quantity,
+        availableQuantity: ing.quantity,
+        deficitQuantity: 0,
+        unit: ing.unit,
+        isMissing: false,
+      };
+    }
+    const a = availabilityFor(pantry.filter(p => namesOverlap(p.name, ing.name)), ing.quantity, ing.unit);
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const missing = !a.found || a.deficit > 1e-9;
+    return {
+      name: ing.name,
+      requiredQuantity: ing.quantity,
+      availableQuantity: round(a.available),
+      deficitQuantity: round(a.deficit),
+      unit: ing.unit,
+      isMissing: missing,
+    };
+  });
 }

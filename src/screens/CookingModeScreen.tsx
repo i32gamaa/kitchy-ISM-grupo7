@@ -15,7 +15,7 @@ import {
   clearRecipeDetail,
 } from '../store/recipesSlice';
 import { Recipe, RecipeIngredient } from '../types';
-import { suggestFromPantry } from '../utils/recipeEngine';
+import { reannotateRecipe, suggestFromPantry } from '../utils/recipeEngine';
 import { useAddMissingToList } from './cooking/useAddMissingToList';
 import { HandsFreeCookingScreen } from './HandsFreeCookingScreen';
 import { RecipeDeltaModal } from '../components/RecipeDeltaModal';
@@ -108,8 +108,9 @@ export const CookingModeScreen: React.FC = () => {
 
   // Las recetas de ejemplo que traía la app ya no se muestran: solo las guardadas por el hogar + las de la despensa
   const savedRecipes = useMemo(
-    () => recipesState.recipes.filter(r => !isSeedRecipe(r)),
-    [recipesState.recipes],
+    // Se recalcula con la despensa actual: las anotaciones guardadas quedan obsoletas al cambiar el stock
+    () => recipesState.recipes.filter(r => !isSeedRecipe(r)).map(r => reannotateRecipe(r, inventoryItems)),
+    [recipesState.recipes, inventoryItems],
   );
   const allRecipes = useMemo(() => {
     const savedIds = new Set(savedRecipes.map(r => r.id));
