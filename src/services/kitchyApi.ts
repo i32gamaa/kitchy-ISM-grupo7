@@ -36,6 +36,7 @@ export class KitchyApiClient {
     itemId: string,
     changes: {
       quantity?: number;
+      unit?: string;
       expirationDate?: string;
       location?: string;
       name?: string;

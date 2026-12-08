@@ -32,7 +32,13 @@ interface ProductDetailSheetProps {
   onUpdateExpiration: (item: InventoryItem, newDate: string) => void;
   onDepleted: (item: InventoryItem) => void;
   onUpdateCategory?: (item: InventoryItem, newCategory: string) => void;
+  onUpdateUnit?: (item: InventoryItem, newUnit: string) => void;
 }
+
+// Unidades que se pueden elegir al editar un producto
+const EDITABLE_UNITS = ['ud', 'kg', 'g', 'l', 'ml'];
+
+const parseQuantityInput = (text: string): number => parseFloat(text.replace(',', '.'));
 
 export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
   visible,
@@ -42,6 +48,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
   onUpdateExpiration,
   onDepleted,
   onUpdateCategory,
+  onUpdateUnit,
 }) => {
   const userNameOf = useUserNameResolver();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
@@ -85,7 +92,11 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
   if (!item || !visible) return null;
 
   const getStep = (currentQty: number) => {
-    const unit = (item.unit || '').toLowerCase();
+    const unit = (item.unit || '').toLowerCase().trim();
+    // kg y litros avanzan de medio en medio; antes «kg» contaba como gramos y saltaba de 25 en 25
+    if (unit === 'kg' || unit === 'l' || unit === 'litro' || unit === 'litros') {
+      return 0.5;
+    }
     if (unit.includes('g') || unit.includes('ml') || currentQty >= 100) {
       return 25;
     }
@@ -94,20 +105,19 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
 
   const handleDecrement = () => {
     HapticFeedback.selectionAsync();
-    if (item.quantity <= 1) {
+    const step = getStep(item.quantity);
+    if (item.quantity <= step) {
       onClose();
       onDepleted(item);
     } else {
-      const step = getStep(item.quantity);
-      const nextQty = Math.max(1, item.quantity - step);
-      onUpdateQuantity(item, nextQty);
+      onUpdateQuantity(item, Math.round((item.quantity - step) * 100) / 100);
     }
   };
 
   const handleIncrement = () => {
     HapticFeedback.selectionAsync();
     const step = getStep(item.quantity);
-    onUpdateQuantity(item, item.quantity + step);
+    onUpdateQuantity(item, Math.round((item.quantity + step) * 100) / 100);
   };
 
   const startLongPress = (isIncrement: boolean) => {
@@ -118,14 +128,14 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
       const current = item.quantity;
       const step = getStep(current);
       if (isIncrement) {
-        onUpdateQuantity(item, current + step);
+        onUpdateQuantity(item, Math.round((current + step) * 100) / 100);
       } else {
         if (current <= step) {
           stopLongPress();
           onClose();
           onDepleted(item);
         } else {
-          onUpdateQuantity(item, Math.max(1, current - step));
+          onUpdateQuantity(item, Math.round((current - step) * 100) / 100);
         }
       }
     }, 80);
@@ -411,7 +421,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                     value={quantityInputText}
                     onChangeText={text => {
                       setQuantityInputText(text);
-                      const parsed = parseInt(text.replace(/[^0-9]/g, ''), 10);
+                      const parsed = parseQuantityInput(text.replace(/[^0-9.,]/g, ''));
                       if (!isNaN(parsed)) {
                         if (parsed <= 0) {
                           onClose();
@@ -429,7 +439,7 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                         setQuantityInputText(String(item.quantity));
                       }
                     }}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
                     returnKeyType="done"
                     selectTextOnFocus
                   />
@@ -448,6 +458,34 @@ export const ProductDetailSheet: React.FC<ProductDetailSheetProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Unidad editable: kg, litros, gramos... (el valor guardado puede venir mal del escáner) */}
+            {onUpdateUnit && (
+              <View style={styles.unitRow}>
+                <Text style={styles.sectionHeading}>UNIDAD</Text>
+                <View style={styles.unitChips}>
+                  {EDITABLE_UNITS.map(u => {
+                    const selected = (item.unit || '').trim().toLowerCase() === u;
+                    return (
+                      <TouchableOpacity
+                        key={u}
+                        style={[styles.categoryChip, selected && styles.categoryChipActive]}
+                        onPress={() => {
+                          HapticFeedback.selectionAsync();
+                          onUpdateUnit(item, u);
+                        }}
+                        activeOpacity={0.7}
+                        accessibilityLabel={`Unidad ${u}`}
+                      >
+                        <Text style={[styles.categoryChipText, selected && styles.categoryChipTextActive]}>
+                          {u}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
 
             {/* Botón de Consumo Total */}
             <TouchableOpacity
@@ -827,6 +865,16 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  unitRow: {
+    marginBottom: 16,
+    marginTop: 16,
+  },
+  unitChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
   },
   quantityUnit: {
     fontFamily: Typography.body,

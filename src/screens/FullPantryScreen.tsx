@@ -204,6 +204,17 @@ export const FullPantryScreen: React.FC = () => {
     }
   };
 
+  // Manejador: cambiar la unidad (kg, l, g, ml, ud) desde la ficha de producto
+  const handleUpdateUnit = (item: InventoryItem, newUnit: string) => {
+    dispatch(updateInventoryItemDetails({ id: item.id, changes: { unit: newUnit } }));
+    if (selectedItem && selectedItem.id === item.id) {
+      setSelectedItem({ ...selectedItem, unit: newUnit });
+    }
+    if (activeHouse?.id) {
+      KitchyApiClient.updateInventoryItem(activeHouse.id, item.id, { unit: newUnit });
+    }
+  };
+
   // Manejador: Actualizar fecha de caducidad desde el DatePicker
   const handleUpdateExpiration = (item: InventoryItem, newDate: string) => {
     dispatch(
@@ -408,6 +419,7 @@ export const FullPantryScreen: React.FC = () => {
         onUpdateExpiration={handleUpdateExpiration}
         onDepleted={handleDepleted}
         onUpdateCategory={handleUpdateCategory}
+        onUpdateUnit={handleUpdateUnit}
       />
 
       {/* Smart prompt al agotar un producto */}

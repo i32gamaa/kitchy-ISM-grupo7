@@ -397,7 +397,7 @@ describe('Flujo de Consumo, Ficha de Producto y Auto-Lista Inteligente', () => {
     // Buscar el TextInput numérico
     const textInput = root.findByType(TextInput);
     expect(textInput).toBeDefined();
-    expect(textInput.props.keyboardType).toBe('numeric');
+    expect(textInput.props.keyboardType).toBe('decimal-pad');
     expect(textInput.props.value).toBe('500');
 
     // Simular teclear manualmente "250"

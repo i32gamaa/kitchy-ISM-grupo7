@@ -108,6 +108,17 @@ export const DashboardScreen: React.FC = () => {
     }
   };
 
+  // Manejador: cambiar la unidad (kg, l, g, ml, ud) desde la ficha de producto
+  const handleUpdateUnit = (item: InventoryItem, newUnit: string) => {
+    dispatch(updateInventoryItemDetails({ id: item.id, changes: { unit: newUnit } }));
+    if (selectedPantryItem && selectedPantryItem.id === item.id) {
+      setSelectedPantryItem({ ...selectedPantryItem, unit: newUnit });
+    }
+    if (auth.activeHouse?.id) {
+      KitchyApiClient.updateInventoryItem(auth.activeHouse.id, item.id, { unit: newUnit });
+    }
+  };
+
   const handleUpdateExpiration = (item: InventoryItem, newDate: string) => {
     dispatch(
       updateInventoryItemDetails({
@@ -248,6 +259,7 @@ export const DashboardScreen: React.FC = () => {
           onUpdateExpiration={handleUpdateExpiration}
           onDepleted={handleDepleted}
           onUpdateCategory={handleUpdateCategory}
+          onUpdateUnit={handleUpdateUnit}
         />
       )}
 

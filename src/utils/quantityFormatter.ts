@@ -85,6 +85,9 @@ export function formatPantryQuantity(
     if (q === 1) {
       return '1L';
     }
+    if (!Number.isInteger(q)) {
+      return `${String(Math.round(q * 100) / 100).replace('.', ',')} L`;
+    }
     return `${q}x1L`;
   }
 
@@ -113,9 +116,15 @@ export function formatPantryQuantity(
     return q === 1 ? '1 ud.' : `${q} ud.`;
   }
 
-  // 7. Fallback general
+  // 7. Unidades simples (kg, ml, cl...): «1 kg», «2,5 kg». Antes con 1 solo salía «kg» sin número
+  const qText = String(Math.round(q * 100) / 100).replace('.', ',');
+  if (/^(kg|ml|cl|l|litro|litros)$/.test(u)) {
+    return `${qText} ${u === 'litro' || u === 'litros' ? 'L' : u}`;
+  }
+
+  // 8. Fallback general (pack, lata, bote...): siempre con número
   if (q === 1) {
-    return u;
+    return `1 ${u}`;
   }
   return `${q}x${u}`;
 }
