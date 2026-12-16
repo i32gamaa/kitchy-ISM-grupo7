@@ -13,6 +13,19 @@ export const AUTH_TOKEN_KEY = '@kitchy_jwt_token';
 export const USER_INFO_KEY = '@kitchy_user_info';
 export const HOUSES_CACHE_KEY = '@kitchy_houses_cache';
 export const ACTIVE_HOUSE_KEY = '@kitchy_active_house_id';
+/**
+ * El backend serializa el enum ItemUrgency como número (0=Green, 1=Amber, 2=Red) y la UI compara
+ * con 'Red'/'Amber'/'Green'; sin traducirlo, la sección "Urgente" y los avisos de caducidad quedaban vacíos.
+ */
+export const normalizeInventoryUrgency = (item: InventoryItem): InventoryItem => {
+  const raw: unknown = item.urgencyLevel;
+  const byNumber = ['Green', 'Amber', 'Red'] as const;
+  if (typeof raw === 'number' && byNumber[raw]) {
+    return { ...item, urgencyLevel: byNumber[raw] };
+  }
+  return item;
+};
+
 export const INVENTORY_CACHE_KEY = '@kitchy_inventory_cache';
 
 // Margen realista para redes móviles; un timeout corto provocaba falsos fallos de login.
@@ -353,7 +366,7 @@ export class ApiService {
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data)) {
-          return data;
+          return data.map(normalizeInventoryUrgency);
         }
       }
     } catch {
