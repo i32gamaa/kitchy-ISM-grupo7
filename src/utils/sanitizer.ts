@@ -65,6 +65,77 @@ export interface ParsedReceiptItem {
 }
 
 /**
+ * El OCR a veces parte los decimales de un precio ("0, 89", "1 ,78"). Sin recomponerlos la línea deja de
+ * encajar con el patrón «nombre + precio» y el precio acaba pegado al nombre del producto.
+ */
+export function normalizeOcrDecimals(text: string): string {
+  if (!text) return '';
+  return (
+    text
+      // Muchos tickets españoles imprimen el decimal como apóstrofo: «4'92» / «4’92»
+      .replace(/(\d)\s*['’´`‘]\s*(\d{2})(?!\d)/g, '$1,$2')
+      .replace(/(\d)\s*([,.])\s*(\d{2})(?!\d)/g, '$1$2$3')
+      // El OCR también se come el cero inicial: «,89» era «0,89»
+      .replace(/(^|\s)([,.])(\d{2})(?!\d)/g, '$10$2$3')
+      // La «g» de gramos se lee a menudo como «9» o «a» tras una cifra: «180 9» → «180 g»
+      .replace(/(\d{2,4})\s+[9a](?=\s|$)/g, '$1 g')
+      // ...y a veces el apóstrofo del importe repetido: «2,38 238» (pvp e importe) → «2,38 2,38»
+      .replace(/(\d+)([,.])(\d{2})\s+\1\3(?!\d)/g, '$1$2$3 $1$2$3')
+  );
+}
+
+/**
+ * Con tipografía de ticket el OCR lee la letra O como un cero («QUES0 RALLADO», «ARR0Z»). Solo se corrige en palabras
+ * sin otras cifras y con al menos dos letras, para no tocar cantidades ni medidas como «500G» o «10».
+ */
+export function normalizeOcrLetters(text: string): string {
+  if (!text) return '';
+  return text.replace(/[A-Za-zÁÉÍÓÚÑáéíóúñ0]{3,}/g, (word) => {
+    if (!word.includes('0')) return word;
+    const letters = word.replace(/0/g, '');
+    return letters.length >= 2 ? word.replace(/0/g, 'O') : word;
+  });
+}
+
+/** Limpieza común de cada línea que devuelve el OCR antes de interpretarla. */
+export function cleanOcrLine(text: string): string {
+  return normalizeOcrLetters(normalizeOcrDecimals(text));
+}
+
+/** Unidades que trae el envase y que el ticket escribe en el nombre ("12 HUEVOS", "YOGUR NATURAL 4 UD"). */
+export function extractPackCount(rawName: string): number | null {
+  const m =
+    rawName.match(/\b(\d+)\s*(?:huevos|huevo)\b/i) ||
+    rawName.match(/\b(\d+)\s*(?:ud|uds|unidades|latas|botellas)\b/i);
+  const n = m ? parseInt(m[1], 10) : NaN;
+  return n >= 2 && n <= 100 ? n : null;
+}
+
+/** Quita del nombre la cantidad de envase ya extraída: «12 Huevos Grandes» → «Huevos Grandes». */
+function stripPackCount(name: string): string {
+  return name
+    .replace(/^\d+\s+(?=huevos?\b)/i, '')
+    .replace(/\s*\b\d+\s*(?:ud|uds|unidades)\b\.?/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Una línea «1 12 HUEVOS» compra UNA docena, pero la despensa cuenta unidades restantes (Kitchy muestra «12 ud.»).
+ * Por eso, si el ticket trae el tamaño del envase, la cantidad pasa a ser unidades totales y el nombre queda limpio.
+ */
+export function applyPackCount(
+  rawName: string,
+  name: string,
+  quantity: number,
+  unit: string,
+): { name: string; quantity: number; unit: string } {
+  const pack = extractPackCount(rawName);
+  if (!pack) return { name, quantity, unit };
+  return { name: stripPackCount(name) || name, quantity: quantity * pack, unit: 'ud' };
+}
+
+/**
  * Normaliza y expande abreviaturas y recortamientos típicos de tickets de supermercados españoles
  * (Mercadona, Carrefour, Día, Lidl, etc.).
  * Ejemplos:
@@ -175,6 +246,8 @@ export function expandReceiptAbbreviations(text: string): string {
   result = result.replace(/\bAOVE\b/g, 'Aceite de oliva virgen extra');
   result = result.replace(/\bAc(?:\.|\b)\s*Girasol\b/gi, 'Aceite de girasol');
   result = result.replace(/\bEspag(?:\.|\b)/gi, 'Espaguetis');
+  // El OCR parte a veces la palabra en dos («ESPAGUE TIS»); sin unirla no se reconoce como pasta
+  result = result.replace(/\bEspague\s+tis\b/gi, 'Espaguetis');
   result = result.replace(/\bMacarr(?:\.|\b)/gi, 'Macarrones');
   result = result.replace(/\bArroz\s+Red(?:\.|\b|ondo\b)/gi, 'Arroz redondo');
   result = result.replace(/\bPan\s+Mold(?:\.|\b|e\b)/gi, 'Pan de molde');
@@ -199,6 +272,29 @@ export function expandReceiptAbbreviations(text: string): string {
  * Determina si un producto corresponde a un alimento o bebida para la despensa,
  * filtrando bolsas de compra, productos de limpieza, higiene personal y bazar.
  */
+function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+/** Palabras de limpieza que el OCR suele deformar en una letra («Linpiador», «Ganuza»): se reconocen con 1 error. */
+const FUZZY_NON_FOOD_WORDS = [
+  'limpiador', 'detergente', 'suavizante', 'lavavajillas', 'fregasuelos', 'estropajo', 'servilletas', 'gamuza',
+];
+
+function looksLikeNonFoodWord(normalized: string): boolean {
+  return normalized
+    .split(/[^a-z]+/)
+    .filter((w) => w.length >= 6)
+    .some((w) => FUZZY_NON_FOOD_WORDS.some((k) => Math.abs(k.length - w.length) <= 1 && editDistance(w, k) <= 1));
+}
+
 export function isFoodProduct(rawName: string, category?: string): boolean {
   if (!rawName || typeof rawName !== 'string') return false;
   if (category === 'Limpieza y Hogar' || category === 'Bazar') return false;
@@ -207,6 +303,8 @@ export function isFoodProduct(rawName: string, category?: string): boolean {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
+
+  if (looksLikeNonFoodWord(normalized)) return false;
 
   // 1. Excepciones: Alimentos que se venden en bolsa (no confundir con bolsas de plástico de compra)
   const isFoodInBag =
@@ -263,7 +361,7 @@ export function isFoodProduct(rawName: string, category?: string): boolean {
   // 4. Bazar, Menaje y Metadatos de Ticket
   const bazaarKeywords = [
     'pila aaa', 'pila aa', 'pilas', 'bombilla', 'mechero', 'encendedor',
-    'cerilla', 'fosforo', 'vela aromatica', 'plato plastico', 'vaso plastico',
+    'gamuza', 'atrapa polvo', 'atrapapolvo', 'cerilla', 'fosforo', 'vela aromatica', 'plato plastico', 'vaso plastico',
     'cubierto plastico', 'pinzas ropa', 'donativo', 'aportacion', 'redondeo solidario'
   ];
   for (const kw of bazaarKeywords) {
@@ -277,7 +375,7 @@ export function isFoodProduct(rawName: string, category?: string): boolean {
  * Expresiones regulares adaptadas a tickets de supermercados españoles (Mercadona, Carrefour, Día, etc.)
  */
 export function parseReceiptLine(line: string): ParsedReceiptItem | null {
-  const sanitized = sanitizeText(line, 120);
+  const sanitized = sanitizeText(cleanOcrLine(typeof line === 'string' ? line : ''), 120);
   if (!sanitized || sanitized.length < 4) return null;
 
   // Descartar encabezados habituales de tickets y líneas no alimentarias
@@ -301,6 +399,35 @@ export function parseReceiptLine(line: string): ParsedReceiptItem | null {
     return null;
   }
 
+  // Patrón 0: tickets con columnas «Descripción | Cantidad | Pvp | Importe» (la cantidad va entre el nombre y los
+  // precios): "Atún en aceite ALTEZA vu 2 2,15 4,30". Solo vale si cantidad × pvp = importe, para no confundir
+  // un número del nombre (p. ej. "lata 3") con la cantidad. El OCR a veces lee el «1» como «!» o «|».
+  const columnMatch = sanitized.match(
+    /^(.*[A-Za-zÁÉÍÓÚáéíóúñÑ].*?)\s+([1-9]\d?|!|\|)\s+(\d+[.,]\d{2})\s+(\d+[.,]\d{2})\s*€?$/,
+  );
+  if (columnMatch) {
+    const colQty = /^\d+$/.test(columnMatch[2]) ? parseInt(columnMatch[2], 10) : 1;
+    const colUnit = sanitizeNumber(columnMatch[3], 0, 0.01, 1000);
+    const colTotal = sanitizeNumber(columnMatch[4], 0, 0.01, 1000);
+    if (Math.abs(colQty * colUnit - colTotal) <= 0.02 * colQty + 0.005) {
+      const colRawName = columnMatch[1].trim();
+      const colLetters = (colRawName.match(/[A-Za-zÁÉÍÓÚáéíóúñÑ]/g) || []).length;
+      if (colLetters >= 3) {
+        const categorized = categorizeProduct(colRawName);
+        if (!isFoodProduct(categorized.name, categorized.category)) return null;
+        const packed = applyPackCount(colRawName, categorized.name, colQty, categorized.unit);
+        return {
+          name: packed.name,
+          quantity: packed.quantity,
+          unit: packed.unit,
+          unitPrice: colUnit,
+          totalPrice: colTotal,
+          category: categorized.category,
+        };
+      }
+    }
+  }
+
   // Patrón 1: "[Cantidad] [Nombre Producto] [P.Unitario opcional] [Precio Total]"
   // Ej: "2x LECHE HACENDADO P/CA 3,26 6,52" o "1 12 HUEVOS GRANDES-L 2,20" o "1x FR + LLET CARIBE S/G 1,20"
   const regexQuantityFirst = /^(?:(\d+)\s*(?:[xX]|\*|\s)?\s*)?([A-Za-zÁÉÍÓÚáéíóúñÑàèòÀÈÒçÇïü0-9\s.,\-()/+&%]{3,50}?)\s+(?:(\d+[.,]\d{2})\s+)?(\d+[.,]\d{2})\s*€?$/;
@@ -319,16 +446,19 @@ export function parseReceiptLine(line: string): ParsedReceiptItem | null {
     const letterCount = (rawName.match(/[A-Za-zÁÉÍÓÚáéíóúñÑàèòÀÈÒçÇïü]/g) || []).length;
     if (letterCount < 3) return null;
 
-    const { name, category, unit } = categorizeProduct(rawName);
+    const categorized = categorizeProduct(rawName);
+    const { category } = categorized;
 
     // FILTRO CRÍTICO: Excluir estrictamente artículos que no sean alimentos o bebidas para la despensa
-    if (!isFoodProduct(name, category)) {
+    if (!isFoodProduct(categorized.name, category)) {
       return null;
     }
 
+    const { name, quantity, unit } = applyPackCount(rawName, categorized.name, rawQuantity, categorized.unit);
+
     return {
       name,
-      quantity: rawQuantity,
+      quantity,
       unit,
       unitPrice,
       totalPrice,
@@ -350,7 +480,12 @@ export function categorizeProduct(rawName: string): { name: string; category: st
 
   let category = 'Otros Alimentos';
 
-  if (
+  if (/gnocchi|[ñn]oqui|\bpur[eé]\b/.test(lower)) {
+    // «Gnocchi de patata» y «Puré de patatas» llevan patata pero son despensa, no verdura fresca
+    category = 'Despensa y Conservas';
+  } else if (
+    lower.includes('fiambre') ||
+    /\byork\b/.test(lower) ||
     lower.includes('pollo') ||
     lower.includes('carne') ||
     lower.includes('ternera') ||
@@ -424,6 +559,8 @@ export function categorizeProduct(rawName: string): { name: string; category: st
     lower.includes('platano') ||
     lower.includes('plátano') ||
     lower.includes('lechuga') ||
+    lower.includes('champi') ||
+    lower.includes('chanpi') ||
     lower.includes('fruta') ||
     lower.includes('verdura') ||
     lower.includes('cebolla') ||
@@ -498,6 +635,8 @@ export function categorizeProduct(rawName: string): { name: string; category: st
   }
 
   // 1. Detección de Peso explícito (ej: 500 g, 250 g, 1 kg, 0.374 kg)
+  // Multipack «3x165 g»: peso total del envase (3 × 165 = 495 g)
+  const multipackMatch = cleanName.match(/\b(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(g|gr|ml|cl)\b/i);
   const weightMatch = cleanName.match(/\b(\d+(?:[.,]\d+)?\s*(?:kg|g|gr|gramos))\b/i);
   // 2. Detección de Volumen explícito (ej: 4L, 1.5 L, 1 L, 330 ml, 250 cl)
   const volMatch = cleanName.match(/\b(\d+(?:[.,]\d+)?\s*(?:l|litros?|ml|cl))\b/i);
@@ -506,7 +645,10 @@ export function categorizeProduct(rawName: string): { name: string; category: st
   const packMatch = cleanName.match(/\b(\d+)\s*(?:ud|unidades|latas|botellas)\b/i);
 
   let unit = '1 ud';
-  if (weightMatch) {
+  if (multipackMatch) {
+    const total = parseInt(multipackMatch[1], 10) * parseFloat(multipackMatch[2].replace(',', '.'));
+    unit = `${Math.round(total * 100) / 100} ${multipackMatch[3].toLowerCase() === 'gr' ? 'g' : multipackMatch[3].toLowerCase()}`;
+  } else if (weightMatch) {
     unit = weightMatch[1].toLowerCase();
   } else if (volMatch) {
     unit = volMatch[1].toLowerCase();
@@ -524,8 +666,12 @@ export function categorizeProduct(rawName: string): { name: string; category: st
     unit = '6 ud.'; // Pack estándar de yogures
   } else if (lower.includes('huevo') || lower.includes('huevos')) {
     unit = '6 unidades';
+  } else if (category === 'Carne' && /lonchas?|loncheado|fiambre|jam[oó]n\s+cocido|\byork\b/.test(lower)) {
+    unit = '1 ud'; // Fiambre en lonchas: se compra por paquete, no por medio kilo
   } else if (category === 'Carne') {
     unit = '500 g';
+  } else if (category === 'Pescado' && /\blatas?\b|en [a8]ceite|en escabeche|conserva|al natural/.test(lower)) {
+    unit = '1 ud'; // Pescado en conserva: se cuenta por lata
   } else if (category === 'Pescado') {
     unit = '400 g';
   }

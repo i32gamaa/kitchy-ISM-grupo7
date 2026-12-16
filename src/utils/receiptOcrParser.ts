@@ -3,6 +3,8 @@ import {
   parseReceiptLine,
   categorizeProduct,
   isFoodProduct,
+  cleanOcrLine,
+  applyPackCount,
 } from './sanitizer';
 import { ImageMatchingService } from '../services/imageMatchingService';
 
@@ -24,6 +26,53 @@ export function getCategoryImageUrl(category: string): string {
   return getProductImageUrl('', category);
 }
 
+interface OcrLineBox {
+  text: string;
+  top: number;
+  left: number;
+  height: number;
+  width: number;
+}
+
+/**
+ * Estima cuánto está torcida la foto del ticket: prueba pendientes y se queda con la que deja menos filas de texto
+ * (si las líneas están bien alineadas, al corregir la inclinación se juntan nombre, cantidad y precios).
+ * Devuelve también la altura típica de un renglón, que fija la tolerancia para agrupar.
+ */
+export function estimateOcrSkew(boxes: OcrLineBox[]): { slope: number; textHeight: number } {
+  const heights = boxes
+    .filter(b => b.height > 0)
+    .map(b => b.height)
+    .sort((a, b) => a - b);
+  if (heights.length === 0) return { slope: 0, textHeight: 0 };
+  // Con pocas líneas no hay forma fiable de medir la inclinación: solo se usa la altura típica del texto
+  if (boxes.length < 6 || heights.length < 6) return { slope: 0, textHeight: heights[Math.floor(heights.length / 2)] };
+  // Percentil 25: las líneas largas y torcidas tienen una caja más alta que el texto real
+  const textHeight = heights[Math.floor(heights.length * 0.25)];
+  const tol = Math.max(8, 0.5 * textHeight);
+  const rowCount = (slope: number) => {
+    const ys = boxes
+      .map(b => b.top + b.height / 2 - slope * (b.left + b.width / 2))
+      .sort((a, b) => a - b);
+    let rows = 1;
+    for (let k = 1; k < ys.length; k++) if (ys[k] - ys[k - 1] > tol) rows++;
+    return rows;
+  };
+  const base = rowCount(0);
+  let min = base;
+  const best: number[] = [];
+  for (let sl = -0.12; sl <= 0.1201; sl += 0.004) {
+    const rc = rowCount(sl);
+    if (rc < min) {
+      min = rc;
+      best.length = 0;
+    }
+    if (rc === min && min < base) best.push(sl);
+  }
+  if (best.length === 0) return { slope: 0, textHeight };
+  return { slope: best[Math.floor(best.length / 2)], textHeight };
+}
+
 export function parseOcrBlocksToProducts(result: any): {
   products: DetectedProduct[];
   rawText: string;
@@ -36,7 +85,7 @@ export function parseOcrBlocksToProducts(result: any): {
   const allLines: string[] = [];
   if (result.blocks && Array.isArray(result.blocks)) {
     // 1. Recolectar todas las líneas con información espacial (bounding box) si está disponible
-    const rawLineObjects: { text: string; top: number; left: number }[] = [];
+    const rawLineObjects: OcrLineBox[] = [];
     for (const block of result.blocks) {
       if (block.lines && Array.isArray(block.lines)) {
         for (const line of block.lines) {
@@ -55,7 +104,11 @@ export function parseOcrBlocksToProducts(result: any): {
                 : typeof line.frame?.x === 'number'
                 ? line.frame.x
                 : 0;
-            rawLineObjects.push({ text: trimmed, top, left });
+            const height =
+              typeof line.frame?.height === 'number' ? line.frame.height : 0;
+            const width =
+              typeof line.frame?.width === 'number' ? line.frame.width : 0;
+            rawLineObjects.push({ text: trimmed, top, left, height, width });
           }
         }
       }
@@ -67,16 +120,37 @@ export function parseOcrBlocksToProducts(result: any): {
       // Ordenar verticalmente de arriba a abajo
       rawLineObjects.sort((a, b) => a.top - b.top);
 
-      const rows: { top: number; items: { text: string; left: number }[] }[] =
-        [];
-      for (const item of rawLineObjects) {
-        const matchedRow = rows.find(r => Math.abs(r.top - item.top) <= 14);
-        if (matchedRow) {
-          matchedRow.items.push(item);
-        } else {
-          rows.push({ top: item.top, items: [item] });
+      // Con una foto torcida los precios (a la derecha) quedan más abajo o arriba que su nombre (a la izquierda), y
+      // con una tolerancia fija nunca se juntan. Se estima la inclinación y se corrige la altura de cada línea.
+      const { slope, textHeight } = estimateOcrSkew(rawLineObjects);
+      const yOf = (it: OcrLineBox) =>
+        it.top + it.height / 2 - slope * (it.left + it.width / 2);
+      rawLineObjects.sort((a, b) => yOf(a) - yOf(b));
+
+      const groupRows = (tol: number) => {
+        const out: { center: number; items: OcrLineBox[] }[] = [];
+        for (const item of rawLineObjects) {
+          const center = yOf(item);
+          let nearest: (typeof out)[number] | undefined;
+          for (const r of out) {
+            const d = Math.abs(r.center - center);
+            if (d <= tol && (!nearest || d < Math.abs(nearest.center - center))) nearest = r;
+          }
+          if (nearest) nearest.items.push(item);
+          else out.push({ center, items: [item] });
         }
-      }
+        return out;
+      };
+
+      // Primera pasada ajustada para medir el interlineado; la inclinación real no es del todo lineal (perspectiva,
+      // papel curvado), así que la segunda pasada admite hasta ~42 % del interlineado de desajuste.
+      const baseTol = Math.max(14, 0.6 * textHeight);
+      let rows = groupRows(baseTol);
+      const gaps: number[] = [];
+      for (let k = 1; k < rows.length; k++) gaps.push(rows[k].center - rows[k - 1].center);
+      gaps.sort((a, b) => a - b);
+      const pitch = gaps.length >= 4 ? gaps[Math.floor(gaps.length / 2)] : 0;
+      if (pitch > 0) rows = groupRows(Math.max(baseTol, 0.42 * pitch));
 
       // Para cada fila, ordenar de izquierda a derecha y concatenar
       for (const row of rows) {
@@ -98,6 +172,11 @@ export function parseOcrBlocksToProducts(result: any): {
         rawLines.push(trimmed);
       }
     }
+  }
+
+  // El OCR puede separar los decimales de un precio («0, 89»): se recomponen antes de interpretar cada línea
+  for (let k = 0; k < allLines.length; k++) {
+    allLines[k] = cleanOcrLine(allLines[k]);
   }
 
   const ignorePatterns = [
@@ -225,7 +304,8 @@ export function parseOcrBlocksToProducts(result: any): {
     if (i + 1 < allLines.length) {
       const nextLine = allLines[i + 1].trim();
       const mName = line.match(reNameOnly);
-      const mWeight = nextLine.match(reWeightPrice);
+      // reWeightPrice acepta también un precio suelto («2,35»), que no es una línea de peso: solo vale con «kg»
+      const mWeight = /kg/i.test(nextLine) ? nextLine.match(reWeightPrice) : null;
       const mPrice = !mWeight ? nextLine.match(rePriceOnly) : null;
 
       if (mName && (mWeight || mPrice)) {
@@ -266,18 +346,23 @@ export function parseOcrBlocksToProducts(result: any): {
               : total;
           }
 
-          const { name, category, unit } = categorizeProduct(rawName);
+          const categorized = categorizeProduct(rawName);
+          const { category } = categorized;
+          const name0 = categorized.name;
 
           // FILTRO CRÍTICO: Excluir estrictamente artículos que no sean alimentos o bebidas para la despensa
-          if (!isFoodProduct(name, category)) {
+          if (!isFoodProduct(name0, category)) {
             i += 2;
             continue;
           }
 
+          const packed = applyPackCount(rawName, name0, qty, categorized.unit);
+          const name = packed.name;
+
           products.push({
             name,
-            quantity: qty,
-            unit: unitOverride || unit,
+            quantity: packed.quantity,
+            unit: unitOverride || packed.unit,
             unitPrice,
             totalPrice: total,
             category,

@@ -11,6 +11,10 @@ import { Camera } from 'react-native-vision-camera';
 import { Colors } from '../../theme';
 import { VectorIcon } from '../../components/VectorIcon';
 
+const LASER_MARGIN = 8;
+const BARCODE_FRAME_HEIGHT = 160;
+const TICKET_FRAME_HEIGHT = 360;
+
 /** Visor de cámara en vivo con recuadro de enfoque, haz láser y botones de galería / disparo / entrada manual. */
 export const ScannerViewfinder: React.FC<{
   device: any;
@@ -37,13 +41,14 @@ export const ScannerViewfinder: React.FC<{
   onGallery,
   onShutter,
 }) => {
+  // El haz recorre el recuadro de arriba (top: 0) a abajo; el recorrido deja margen para el brillo del haz
   const translateYBarcode = laserAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [12, 140],
+    outputRange: [LASER_MARGIN, BARCODE_FRAME_HEIGHT - LASER_MARGIN],
   });
   const translateYTicket = laserAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [12, 345],
+    outputRange: [LASER_MARGIN, TICKET_FRAME_HEIGHT - LASER_MARGIN],
   });
   return (
     <View style={styles.cameraViewportContainer}>
@@ -184,7 +189,7 @@ const styles = StyleSheet.create({
   },
   viewfinderBarcodeFrame: {
     width: 290,
-    height: 160,
+    height: BARCODE_FRAME_HEIGHT,
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -192,7 +197,7 @@ const styles = StyleSheet.create({
   },
   viewfinderTicketFrame: {
     width: 290,
-    height: 360,
+    height: TICKET_FRAME_HEIGHT,
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -246,6 +251,8 @@ const styles = StyleSheet.create({
   },
   laserLine: {
     position: 'absolute',
+    // Sin «top» el haz parte del centro del recuadro (la posición estática del flex) y se salía por abajo
+    top: 0,
     left: 10,
     right: 10,
     height: 2,
