@@ -12,7 +12,7 @@ describe('Ticket: defectos habituales del OCR', () => {
 
   it('la leche con el precio partido ya no lleva el precio en el nombre', () => {
     const p = parseReceiptLine('2 LECHE ENTERA 1L 0, 89 1, 78');
-    expect(p?.name).toBe('Leche Entera 1l');
+    expect(p?.name).toBe('Leche Entera');
     expect(p?.quantity).toBe(2);
     expect(p?.totalPrice).toBe(1.78);
   });
@@ -42,7 +42,7 @@ describe('Ticket: defectos habituales del OCR', () => {
 
   it('«ESPAGUE TIS» partido por el OCR se reconoce como pasta', () => {
     const p = parseReceiptLine('1 ESPAGUE TIS 500G 0,89');
-    expect(p?.name).toBe('Espaguetis 500g');
+    expect(p?.name).toBe('Espaguetis');
     expect(p?.category).toBe('Despensa y Conservas');
   });
 
@@ -79,7 +79,7 @@ describe('Ticket: letras y cifras que el OCR confunde (ticket fotografiado, 16-d
   it('un precio sin el cero inicial («,89») se lee como 0,89', () => {
     expect(normalizeOcrDecimals('1 ESPAGUETIS 500G ,89')).toBe('1 ESPAGUETIS 500G 0,89');
     const p = parseReceiptLine('1 ESPAGUETIS 500G ,89');
-    expect(p?.name).toBe('Espaguetis 500g');
+    expect(p?.name).toBe('Espaguetis');
     expect(formatPantryQuantity(p!.quantity, p!.unit, p!.name)).toBe('500 g');
   });
 
@@ -113,14 +113,14 @@ describe('Ticket completo con las lecturas reales del OCR (nombres e importes en
     const fmt = products.map(p => `${p.name} | ${formatPantryQuantity(p.quantity, p.unit, p.name)} | ${p.category}`);
     expect(products).toHaveLength(9);
     expect(fmt).toEqual([
-      'Leche Entera 1l | 2x1L | Lácteos y Huevos',
+      'Leche Entera | 2x1L | Lácteos y Huevos',
       'Pan De Molde Integral | 1 ud. | Despensa y Conservas',
       'Huevos Grandes | 12 ud. | Lácteos y Huevos',
       'Yogur Natural | 4 ud. | Lácteos y Huevos',
       'Queso Rallado | 1 ud. | Lácteos y Huevos',
-      'Arroz Largo 1kg | 1 kg | Despensa y Conservas',
+      'Arroz Largo | 1 kg | Despensa y Conservas',
       'Tomate Frito | 2 ud. | Despensa y Conservas',
-      'Espaguetis 500g | 500 g | Despensa y Conservas',
+      'Espaguetis | 500 g | Despensa y Conservas',
       'Jamon Cocido Lonchas | 1 ud. | Carne',
     ]);
   });
@@ -177,5 +177,51 @@ describe('Ticket con columnas «Descripción | Cantidad | Pvp | Importe» y deci
     });
     expect(products).toHaveLength(1);
     expect(products[0].totalPrice).toBe(1.09);
+  });
+});
+
+describe('Nombres de ticket: errata de OCR, palabras partidas y restos cortados', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { cleanOcrProductName } = require('../src/utils/sanitizer');
+  it.each([
+    ['Leche senidesnatada LA VAQUER', 'Leche semidesnatada LA VAQUER'],
+    ['Atún en 8ceite de girasol ALTEZA vu', 'Atún en aceite de girasol ALTEZA'],
+    ['Chanpiñones laninados ALTEZA lata 3', 'Champiñones laminados ALTEZA lata'],
+    ['Salchichas Frankfur t ALTEZA 3x165 g', 'Salchichas Frankfurt ALTEZA 3x165 g'],
+    ['Zanahor ia rallada SABORAL SA 180 g', 'Zanahoria rallada SABORALSA 180 g'],
+    ['Queso de untar ALTEZA cl6sico 200g', 'Queso de untar ALTEZA clásico 200g'],
+    ['Queso rallado en polvo ALTEZA espec', 'Queso rallado en polvo ALTEZA especial'],
+    ['Atün en aceite de girasol ALTEZA', 'Atún en aceite de girasol ALTEZA'],
+    ['Champiñones laminados ALTEZA 1ata', 'Champiñones laminados ALTEZA lata'],
+    ['Pingüino de chocolate', 'Pingüino de chocolate'],
+    ['Pure de patatas VE NATURAL 230 g', 'Puré de patatas VE NATURAL 230 g'],
+    ['Pollo asado', 'Pollo asado'],
+  ])('%s', (input, expected) => {
+    expect(cleanOcrProductName(input)).toBe(expected);
+  });
+});
+
+describe('Champiñones en lata', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { categorizeProduct } = require('../src/utils/sanitizer');
+  it('son conserva (despensa), no verdura fresca', () => {
+    expect(categorizeProduct('Champiñones laminados ALTEZA lata').category).toBe('Despensa y Conservas');
+    expect(categorizeProduct('Puré de patatas VE NATURAL 230 g').category).toBe('Despensa y Conservas');
+    expect(categorizeProduct('Champiñones frescos 300 g').category).toBe('Frutas y Verduras');
+  });
+});
+
+describe('El peso del envase no se repite en el nombre (ya sale como cantidad)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { categorizeProduct } = require('../src/utils/sanitizer');
+  it.each([
+    ['Gnocchi de patata RIKISSSIMO 500 g', 'Gnocchi De Patata Rikisssimo', '500 g'],
+    ['Rulo de queso de cabra ALTEZA 180 g', 'Rulo De Queso De Cabra Alteza', '180 g'],
+    ['Salchichas Frankfurt ALTEZA 3x165 g', 'Salchichas Frankfurt Alteza', '495 g'],
+    ['Queso de untar ALTEZA clásico 200g', 'Queso De Untar Alteza Clásico', '200g'],
+  ])('%s', (raw, name, unit) => {
+    const r = categorizeProduct(raw);
+    expect(r.name).toBe(name);
+    expect(r.unit).toBe(unit);
   });
 });

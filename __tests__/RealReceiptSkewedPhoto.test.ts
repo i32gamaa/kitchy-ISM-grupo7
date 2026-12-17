@@ -23,7 +23,7 @@ describe('Ticket real fotografiado torcido (formato con columna de cantidad y ap
   it('cada producto lleva SU precio aunque la foto esté torcida', () => {
     expect(row(/Leche/)!.totalPrice).toBe(4.92);
     expect(row(/Atún/)!.totalPrice).toBe(4.3);
-    expect(row(/Fianbre/)!.totalPrice).toBe(1.98);
+    expect(row(/Fiambre/)!.totalPrice).toBe(1.98);
     expect(row(/Gnocchi/)!.totalPrice).toBe(0.99);
     expect(row(/Rulo/)!.totalPrice).toBe(2.38);
     expect(row(/Salchichas/)!.totalPrice).toBe(1.34);
@@ -40,7 +40,7 @@ describe('Ticket real fotografiado torcido (formato con columna de cantidad y ap
 
   it('categorías razonables', () => {
     expect(row(/Gnocchi/)!.category).toBe('Despensa y Conservas');
-    expect(row(/Fianbre/)!.category).toBe('Carne');
+    expect(row(/Fiambre/)!.category).toBe('Carne');
     expect(row(/Queso Rallado/)!.category).toBe('Lácteos y Huevos');
   });
 

@@ -65,7 +65,8 @@ export function formatPantryQuantity(
     /\b(coca|cola)\b/.test(name) && !/\bcao\b/.test(name) ||
     name.includes('zumo') ||
     name.includes('cerveza') ||
-    name.includes('aceite') ||
+    // «Atún en aceite» / «Champiñones…» son conservas que se cuentan por unidad, no líquidos
+    (name.includes('aceite') && !/\b(at[uú]n|bonito|sardinas?|mejillones|anchoas?|caballa|conserva|lata)\b/.test(name)) ||
     name.includes('refresco') ||
     name.includes('fanta') ||
     name.includes('sprite') ||

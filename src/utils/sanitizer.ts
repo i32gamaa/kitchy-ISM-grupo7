@@ -283,6 +283,97 @@ function editDistance(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
+/**
+ * Vocabulario de palabras de producto que el OCR suele deformar. Se usa para corregir erratas de UNA letra o cifras
+ * leídas como letras («8ceite», «cl6sico») y para recomponer palabras partidas («Frankfur t», «Zanahor ia»).
+ * Es deliberadamente corto y solo de palabras largas: con palabras cortas una corrección “por parecido” rompería
+ * nombres correctos (pollo/polvo).
+ */
+const PRODUCT_VOCABULARY = [
+  'semidesnatada', 'desnatada', 'champiñones', 'laminados', 'laminadas', 'fiambre', 'sándwich', 'clásico', 'aceite',
+  'girasol', 'gnocchi', 'patatas', 'patata', 'zanahoria', 'zanahorias', 'rallada', 'rallado', 'frankfurt', 'salchichas',
+  'especial', 'natural', 'suave', 'untar', 'saboralsa', 'rikisssimo', 'elpozo', 'alteza', 'mantequilla', 'mayonesa',
+  'mermelada', 'macarrones', 'espaguetis', 'tomate', 'cabra', 'queso', 'kéfir', 'puré', 'jamón', 'pechuga', 'lechuga',
+];
+
+const stripAccents = (w: string) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Palabra de ticket → palabra correcta del vocabulario (o la misma si no hay candidato claro). */
+function fixOcrWord(word: string): string {
+  const fixed = fixOcrWordLower(word);
+  if (fixed === word) return word;
+  // conserva la mayúscula inicial o el todo-mayúsculas del original
+  if (word === word.toUpperCase() && !/\d/.test(word)) return fixed.toUpperCase();
+  return /^[A-ZÁÉÍÓÚÑ]/.test(word) ? fixed.charAt(0).toUpperCase() + fixed.slice(1) : fixed;
+}
+
+function fixOcrWordLower(word: string): string {
+  const key = stripAccents(word);
+  if (key.length < 5) return word;
+  const hasDigit = /\d/.test(key);
+  for (const v of PRODUCT_VOCABULARY) {
+    const vk = stripAccents(v);
+    if (vk === key) return word;
+  }
+  for (const v of PRODUCT_VOCABULARY) {
+    const vk = stripAccents(v);
+    if (vk.length !== key.length || vk[0] !== key[0] && !hasDigit) continue;
+    if (hasDigit) {
+      // una cifra mal leída es un comodín: «8ceite» → «aceite»
+      const ok = [...key].every((ch, i) => /\d/.test(ch) || ch === vk[i]);
+      if (ok) return v;
+    } else if (key.length >= 7 && editDistance(key, vk) <= 1) {
+      return v;
+    }
+  }
+  return word;
+}
+
+/** Une «Frankfur t» → «Frankfurt» cuando el resultado es una palabra conocida del vocabulario. */
+function joinSplitWords(tokens: string[]): string[] {
+  const known = new Set(PRODUCT_VOCABULARY.map(stripAccents));
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const a = tokens[i];
+    const b = tokens[i + 1];
+    if (b && known.has(stripAccents(a + b))) {
+      out.push(a + b);
+      i++;
+    } else {
+      out.push(a);
+    }
+  }
+  return out;
+}
+
+const KEEP_SHORT_TAIL = new Set(['kg', 'ud', 'uds', 'g', 'l', 'ml', 'cl', 'gr', 'de', 'en', 'la', 'el', 'y']);
+
+/**
+ * El ticket corta la descripción a un ancho fijo («…ALTEZA vu», «…ELPOZO lon», «…suave 50»). Se descartan esos restos
+ * finales (≤3 letras sueltas o un número sin unidad) y se completa «espec» → «especial».
+ */
+export function cleanOcrProductName(name: string): string {
+  // «Atün»: el OCR pone diéresis donde va tilde (solo se respeta «güe/güi», como en «pingüino»).
+  const ACUTE: Record<string, string> = { ä: 'á', ë: 'é', ï: 'í', ö: 'ó', ü: 'ú', Ä: 'Á', Ë: 'É', Ï: 'Í', Ö: 'Ó', Ü: 'Ú' };
+  const deaccented = name.replace(/([gG])?([äëïöüÄËÏÖÜ])/g, (m, g, v) =>
+    g && /[üÜ]/.test(v) ? m : `${g ?? ''}${ACUTE[v]}`,
+  );
+  // «1ata» / «Iata»: la «l» minúscula leída como uno o i mayúscula, solo en la palabra «lata»
+  let tokens = joinSplitWords(deaccented.split(/\s+/).filter(Boolean))
+    .map(t => (/^[1I|]ata$/.test(t) ? 'l' + t.slice(1) : t))
+    .map(fixOcrWord);
+  const last = () => tokens[tokens.length - 1] ?? '';
+  while (
+    tokens.length > 2 &&
+    ((/^[A-Za-zÁÉÍÓÚÑáéíóúñ]{1,3}$/.test(last()) && !KEEP_SHORT_TAIL.has(last().toLowerCase())) || /^\d{1,3}$/.test(last()))
+  ) {
+    tokens = tokens.slice(0, -1);
+  }
+  return tokens
+    .map((t, i) => (/^espec\.?$/i.test(t) ? 'especial' : /^pure$/i.test(t) && /^de$/i.test(tokens[i + 1] ?? '') ? 'Puré' : t))
+    .join(' ');
+}
+
 /** Palabras de limpieza que el OCR suele deformar en una letra («Linpiador», «Ganuza»): se reconocen con 1 error. */
 const FUZZY_NON_FOOD_WORDS = [
   'limpiador', 'detergente', 'suavizante', 'lavavajillas', 'fregasuelos', 'estropajo', 'servilletas', 'gamuza',
@@ -474,13 +565,13 @@ export function parseReceiptLine(line: string): ParsedReceiptItem | null {
  * y detecta el peso (g/kg), volumen (l/ml) o unidades según el formato real del envase.
  */
 export function categorizeProduct(rawName: string): { name: string; category: string; unit: string } {
-  const cleanName = sanitizeText(rawName, 60);
+  const cleanName = cleanOcrProductName(sanitizeText(rawName, 60));
   const expandedName = expandReceiptAbbreviations(cleanName);
   const lower = expandedName.toLowerCase();
 
   let category = 'Otros Alimentos';
 
-  if (/gnocchi|[ñn]oqui|\bpur[eé]\b/.test(lower)) {
+  if (/gnocchi|[ñn]oqui|\bpur[eé](?![a-záéíóúñ])|champi[ñn]ones?.*\blatas?\b/.test(lower)) {
     // «Gnocchi de patata» y «Puré de patatas» llevan patata pero son despensa, no verdura fresca
     category = 'Despensa y Conservas';
   } else if (
@@ -677,7 +768,13 @@ export function categorizeProduct(rawName: string): { name: string; category: st
   }
 
   // Capitalización limpia respetando nombres compuestos y guiones (ej. Coca-Cola)
-  const formattedName = expandedName
+  // El peso/volumen del envase ya se muestra como cantidad («500 g»): repetirlo en el nombre lo ensucia.
+  const nameWithoutMeasure = expandedName
+    .replace(/\s*\b\d+\s*x\s*\d+(?:[.,]\d+)?\s*(?:kg|gr?|ml|cl|l)\b\.?/gi, '')
+    .replace(/\s*\b\d+(?:[.,]\d+)?\s*(?:kg|gramos|gr|g|ml|cl|litros?|l)\b\.?/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const formattedName = (nameWithoutMeasure || expandedName)
     .split(' ')
     .map((word) => {
       if (word.includes('-')) {
